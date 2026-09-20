@@ -1,0 +1,30 @@
+<Window x:Class="TaskDash.UI.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="TaskDash — Personal Task &amp; Productivity Dashboard"
+        Height="700" Width="1000"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource BackgroundBrush}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <Border Grid.Column="0" Background="#1E1E1E" Padding="10">
+            <StackPanel>
+                <TextBlock Text="TaskDash" FontSize="22" FontWeight="Bold" Foreground="White" Margin="0,10,0,30"/>
+                <Button Content="Today" Click="NavToday_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
+                <Button Content="Tasks" Click="NavTasks_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
+                <Button Content="Analytics" Click="NavAnalytics_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
+                <Button Content="Settings" Click="NavSettings_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Content -->
+        <Grid Grid.Column="1" Margin="20">
+            <ContentControl x:Name="ContentArea"/>
+        </Grid>
+    </Grid>
+</Window>
