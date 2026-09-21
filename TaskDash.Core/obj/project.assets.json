@@ -13,11 +13,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj",
+      "projectUniqueName": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj",
       "projectName": "TaskDash.Core",
-      "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj",
+      "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj",
       "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-      "outputPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\obj\\",
+      "outputPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"

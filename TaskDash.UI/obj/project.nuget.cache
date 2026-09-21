@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "sDrsThkkLnk=",
+  "dgSpecHash": "K97cbXi6k8k=",
   "success": true,
-  "projectFilePath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.UI\\TaskDash.UI.csproj",
+  "projectFilePath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.UI\\TaskDash.UI.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Hp\\.nuget\\packages\\communitytoolkit.mvvm\\8.3.2\\communitytoolkit.mvvm.8.3.2.nupkg.sha512",
     "C:\\Users\\Hp\\.nuget\\packages\\harfbuzzsharp\\7.3.0\\harfbuzzsharp.7.3.0.nupkg.sha512",

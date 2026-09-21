@@ -152,3 +152,5 @@ C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\refint\TaskDas
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\TaskDash.UI.pdb
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\TaskDash.UI.genruntimeconfig.cache
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\ref\TaskDash.UI.dll
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Windows\AddTaskWindow.baml
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Windows\AddTaskWindow.g.cs

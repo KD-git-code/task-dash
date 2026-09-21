@@ -26,11 +26,11 @@ public partial class App : System.Windows.Application
         services.AddDbContext<TaskDashDbContext>(options =>
             options.UseSqlite($"Data Source={dbPath}"));
 
+        services.AddScoped<IRecurrenceEngine, RecurrenceEngine>();
         services.AddScoped<ITaskService, TaskService>();
 
         Services = services.BuildServiceProvider();
 
-        // Ensure DB created
         using var scope = Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<TaskDashDbContext>();
         db.Database.EnsureCreated();
