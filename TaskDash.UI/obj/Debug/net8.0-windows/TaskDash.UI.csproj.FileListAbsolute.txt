@@ -154,3 +154,7 @@ C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\TaskDash.UI.ge
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\ref\TaskDash.UI.dll
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Windows\AddTaskWindow.baml
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Windows\AddTaskWindow.g.cs
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\AnalyticsView.baml
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\TasksView.baml
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\AnalyticsView.g.cs
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\TasksView.g.cs

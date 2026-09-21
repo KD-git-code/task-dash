@@ -28,6 +28,7 @@ public partial class App : System.Windows.Application
 
         services.AddScoped<IRecurrenceEngine, RecurrenceEngine>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IAnalyticsService, AnalyticsService>();
 
         Services = services.BuildServiceProvider();
 
