@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.UI\\TaskDash.UI.csproj": {}
+    "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.UI\\TaskDash.UI.csproj": {}
   },
   "projects": {
-    "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj": {
+    "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj",
+        "projectUniqueName": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj",
         "projectName": "TaskDash.Application",
-        "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj",
+        "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj",
         "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-        "outputPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Application\\obj\\",
+        "outputPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Application\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -26,11 +26,11 @@
           "net8.0": {
             "targetAlias": "net8.0",
             "projectReferences": {
-              "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
-                "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj"
+              "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
+                "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj"
               },
-              "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
-                "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj"
+              "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
+                "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj"
               }
             }
           }
@@ -75,14 +75,14 @@
         }
       }
     },
-    "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj": {
+    "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj",
+        "projectUniqueName": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj",
         "projectName": "TaskDash.Core",
-        "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj",
+        "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj",
         "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-        "outputPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\obj\\",
+        "outputPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -133,14 +133,14 @@
         }
       }
     },
-    "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
+    "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj",
+        "projectUniqueName": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj",
         "projectName": "TaskDash.Domain",
-        "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj",
+        "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj",
         "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-        "outputPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\obj\\",
+        "outputPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -191,14 +191,14 @@
         }
       }
     },
-    "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
+    "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
+        "projectUniqueName": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
         "projectName": "TaskDash.Infrastructure",
-        "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
+        "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
         "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-        "outputPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\obj\\",
+        "outputPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -213,8 +213,8 @@
           "net8.0": {
             "targetAlias": "net8.0",
             "projectReferences": {
-              "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
-                "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj"
+              "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
+                "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj"
               }
             }
           }
@@ -265,14 +265,14 @@
         }
       }
     },
-    "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.UI\\TaskDash.UI.csproj": {
+    "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.UI\\TaskDash.UI.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.UI\\TaskDash.UI.csproj",
+        "projectUniqueName": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.UI\\TaskDash.UI.csproj",
         "projectName": "TaskDash.UI",
-        "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.UI\\TaskDash.UI.csproj",
+        "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.UI\\TaskDash.UI.csproj",
         "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-        "outputPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.UI\\obj\\",
+        "outputPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.UI\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -287,17 +287,17 @@
           "net8.0-windows7.0": {
             "targetAlias": "net8.0-windows",
             "projectReferences": {
-              "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj": {
-                "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj"
+              "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj": {
+                "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj"
               },
-              "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj": {
-                "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj"
+              "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj": {
+                "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj"
               },
-              "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
-                "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj"
+              "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
+                "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj"
               },
-              "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
-                "projectPath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj"
+              "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
+                "projectPath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj"
               }
             }
           }

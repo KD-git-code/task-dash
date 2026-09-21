@@ -1,27 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using TaskDash.Domain.Entities;
-using Microsoft.EntityFrameworkCore.Design;
 
 namespace TaskDash.Infrastructure.Data;
-
-public class TaskDashDbContextFactory : IDesignTimeDbContextFactory<TaskDashDbContext>
-{
-    public TaskDashDbContext CreateDbContext(string[] args)
-    {
-        var optionsBuilder = new DbContextOptionsBuilder<TaskDashDbContext>();
-
-        // Use a temporary path just for migrations (the real path is set at runtime in App.xaml.cs)
-        var dbPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "TaskDash", "taskdash.db");
-
-        Directory.CreateDirectory(Path.GetDirectoryName(dbPath)!);
-
-        optionsBuilder.UseSqlite($"Data Source={dbPath}");
-
-        return new TaskDashDbContext(optionsBuilder.Options);
-    }
-}
 
 public class TaskDashDbContext : DbContext
 {

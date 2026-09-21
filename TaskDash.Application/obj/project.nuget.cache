@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "AdK8LEfY7vs=",
+  "dgSpecHash": "/J/7W/G81Zo=",
   "success": true,
-  "projectFilePath": "c:\\Scripts\\TaskDash\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj",
+  "projectFilePath": "C:\\Scripts\\TaskDash\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Hp\\.nuget\\packages\\microsoft.data.sqlite.core\\8.0.8\\microsoft.data.sqlite.core.8.0.8.nupkg.sha512",
     "C:\\Users\\Hp\\.nuget\\packages\\microsoft.entityframeworkcore\\8.0.8\\microsoft.entityframeworkcore.8.0.8.nupkg.sha512",
