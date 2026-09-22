@@ -34,6 +34,7 @@ public partial class App : System.Windows.Application
         services.AddScoped<IAnalyticsService, AnalyticsService>();
         services.AddScoped<IExportService, ExportService>();
         services.AddScoped<IReminderMonitor, ReminderMonitor>();
+        services.AddScoped<IPlanningService, PlanningService>();
 
         Services = services.BuildServiceProvider();
 
@@ -77,14 +78,9 @@ public partial class App : System.Windows.Application
         }
         catch
         {
-            // Never crash the app on notification failures
         }
     }
 
-    /// <summary>
-    /// Lightweight in-app toast (bottom-right). Native Windows toasts need packaged
-    /// identity / Windows SDK TFM and will be wired with system-tray stage later.
-    /// </summary>
     public static void ShowToast(string title, string body)
     {
         try
@@ -145,7 +141,6 @@ public partial class App : System.Windows.Application
         }
         catch
         {
-            // Ignore notification UI failures
         }
     }
 

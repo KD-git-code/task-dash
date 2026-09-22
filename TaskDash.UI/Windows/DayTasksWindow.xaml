@@ -1,0 +1,36 @@
+<Window x:Class="TaskDash.UI.Windows.DayTasksWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Day Tasks" Height="420" Width="380"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResizeWithGrip"
+        Background="#F5F5F5">
+    <DockPanel Margin="16">
+        <TextBlock x:Name="HeaderText" DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+        <Button DockPanel.Dock="Bottom" Content="Close" Width="90" Height="32" HorizontalAlignment="Right"
+                IsCancel="True" Margin="0,12,0,0" Click="Close_Click"/>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="COMPLETED" FontWeight="Bold" FontSize="11" Foreground="#2E7D32" Margin="0,0,0,6"/>
+                <ItemsControl x:Name="CompletedList" Margin="0,0,0,16">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Margin="0,2" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="EmptyCompleted" Text="None" Foreground="#999" Margin="0,0,0,16" Visibility="Collapsed"/>
+
+                <TextBlock Text="INCOMPLETE" FontWeight="Bold" FontSize="11" Foreground="#C42B1C" Margin="0,0,0,6"/>
+                <ItemsControl x:Name="IncompleteList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding}" Margin="0,2" TextWrapping="Wrap"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock x:Name="EmptyIncomplete" Text="None" Foreground="#999" Visibility="Collapsed"/>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

@@ -21,6 +21,26 @@ public partial class TasksView : UserControl
         Loaded += async (s, e) => await RefreshAsync();
     }
 
+    public void FocusSearchBox()
+    {
+        void Focus()
+        {
+            SearchBox.Focusable = true;
+            SearchBox.Focus();
+            Keyboard.Focus(SearchBox);
+        }
+
+        if (IsLoaded)
+        {
+            Dispatcher.BeginInvoke(Focus, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+        else
+        {
+            Loaded += (_, _) =>
+                Dispatcher.BeginInvoke(Focus, System.Windows.Threading.DispatcherPriority.Loaded);
+        }
+    }
+
     private async Task RefreshAsync()
     {
         var cats = (await _taskService.GetCategoriesAsync()).ToList();

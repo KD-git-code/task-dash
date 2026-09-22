@@ -160,3 +160,7 @@ C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\Analytic
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\TasksView.g.cs
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\SettingsView.baml
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\SettingsView.g.cs
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\CalendarView.baml
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\CalendarView.g.cs
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Windows\DayTasksWindow.baml
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Windows\DayTasksWindow.g.cs

@@ -10,11 +10,11 @@ none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\App.xaml
-6111791944
+81637339662
 
-8399805898
+10-111663637
 231859781764
-MainWindow.xaml;Views\AnalyticsView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;
+MainWindow.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;
 
 False
 

@@ -20,6 +20,7 @@
                       DisplayMemberPath="Name" SelectionChanged="Filter_Changed"/>
             <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="160" Height="28"
                      VerticalContentAlignment="Center" Padding="4,0"
+                     Focusable="True"
                      TextChanged="SearchBox_TextChanged"/>
             <TextBlock DockPanel.Dock="Right" Text="Search" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="#666"/>
         </DockPanel>

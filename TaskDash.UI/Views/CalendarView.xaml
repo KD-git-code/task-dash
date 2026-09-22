@@ -1,0 +1,24 @@
+<UserControl x:Class="TaskDash.UI.Views.CalendarView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel Margin="8">
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <Button Content="◀" Width="36" Height="32" Click="PrevMonth_Click" Margin="0,0,8,0"/>
+            <TextBlock x:Name="MonthHeader" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <Button Content="▶" Width="36" Height="32" Click="NextMonth_Click" Margin="8,0,0,0"/>
+            <Button Content="Today" Padding="12,6" Click="GoToday_Click" Margin="16,0,0,0"/>
+        </DockPanel>
+
+        <UniformGrid x:Name="WeekdayHeaders" Rows="1" Columns="7" DockPanel.Dock="Top" Margin="0,0,0,4">
+            <TextBlock Text="Mon" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#666"/>
+            <TextBlock Text="Tue" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#666"/>
+            <TextBlock Text="Wed" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#666"/>
+            <TextBlock Text="Thu" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#666"/>
+            <TextBlock Text="Fri" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#666"/>
+            <TextBlock Text="Sat" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#666"/>
+            <TextBlock Text="Sun" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="#666"/>
+        </UniformGrid>
+
+        <UniformGrid x:Name="MonthGrid" Rows="6" Columns="7"/>
+    </DockPanel>
+</UserControl>
