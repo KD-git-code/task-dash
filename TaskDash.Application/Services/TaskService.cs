@@ -189,4 +189,48 @@ public class TaskService : ITaskService
             .ThenBy(c => c.Name)
             .ToListAsync();
     }
+
+    public async Task<IEnumerable<TaskItem>> GetArchivedTasksAsync()
+    {
+        return await _db.Tasks
+            .Include(t => t.Category)
+            .Include(t => t.Recurrence)
+            .Where(t => t.IsArchived)
+            .OrderBy(t => t.Title)
+            .ToListAsync();
+    }
+
+    public async Task RestoreTaskAsync(Guid id)
+    {
+        var task = await _db.Tasks.FindAsync(id);
+        if (task == null) return;
+        task.IsArchived = false;
+        await _db.SaveChangesAsync();
+        await _recurrence.GenerateInstancesAsync(task, DateTime.Today.AddDays(-7), DateTime.Today.AddDays(30));
+    }
+
+    public async Task<IEnumerable<TaskItem>> SearchTasksAsync(string query, bool includeArchived = false)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+            return includeArchived ? await GetActiveTasksAsync() : await GetActiveTasksAsync();
+
+        var q = query.Trim().ToLowerInvariant();
+
+        var tasks = _db.Tasks
+            .Include(t => t.Category)
+            .Include(t => t.Recurrence)
+            .AsQueryable();
+
+        if (!includeArchived)
+            tasks = tasks.Where(t => !t.IsArchived);
+
+        return await tasks
+            .Where(t =>
+                t.Title.ToLower().Contains(q) ||
+                (t.Description != null && t.Description.ToLower().Contains(q)) ||
+                (t.Notes != null && t.Notes.ToLower().Contains(q)) ||
+                (t.Category != null && t.Category.Name.ToLower().Contains(q)))
+            .OrderBy(t => t.Title)
+            .ToListAsync();
+    }
 }

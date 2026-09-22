@@ -1,6 +1,7 @@
 using System.Windows;
-using TaskDash.UI.Views;
 using System.Windows.Controls;
+using TaskDash.UI.Views;
+
 namespace TaskDash.UI;
 
 public partial class MainWindow : Window
@@ -22,10 +23,5 @@ public partial class MainWindow : Window
         => ContentArea.Content = new AnalyticsView();
 
     private void NavSettings_Click(object sender, RoutedEventArgs e)
-        => ContentArea.Content = new TextBlock
-        {
-            Text = "Settings (coming later)",
-            FontSize = 18,
-            Margin = new Thickness(20)
-        };
+        => ContentArea.Content = new SettingsView();
 }

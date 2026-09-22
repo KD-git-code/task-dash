@@ -1,0 +1,43 @@
+<UserControl x:Class="TaskDash.UI.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
+        <StackPanel MaxWidth="560">
+            <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,20"/>
+
+            <!-- Data location -->
+            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="DATA" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="Database location" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                    <TextBlock x:Name="DbPathText" TextWrapping="Wrap" Foreground="#444" Margin="0,0,0,8"/>
+                    <Button Content="Open data folder" HorizontalAlignment="Left" Padding="12,6" Click="OpenFolder_Click"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Export -->
+            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="EXPORT" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="Exports are saved under Documents\\TaskDash by default." Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Export JSON" Padding="12,6" Margin="0,0,8,0" Click="ExportJson_Click"/>
+                        <Button Content="Export CSV" Padding="12,6" Margin="0,0,8,0" Click="ExportCsv_Click"/>
+                        <Button Content="Backup database" Padding="12,6" Click="Backup_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="ExportStatus" Margin="0,10,0,0" Foreground="#0078D4" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- About -->
+            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16">
+                <StackPanel>
+                    <TextBlock Text="ABOUT" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="TaskDash" FontWeight="SemiBold"/>
+                    <TextBlock Text="Local-first personal task &amp; productivity dashboard." Foreground="#555" Margin="0,4,0,0"/>
+                    <TextBlock Text="No accounts · No cloud · Offline by design" Foreground="#888" Margin="0,8,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
