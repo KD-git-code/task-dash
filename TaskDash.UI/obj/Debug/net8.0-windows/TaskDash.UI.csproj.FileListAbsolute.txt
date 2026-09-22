@@ -158,3 +158,5 @@ C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\Analytic
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\TasksView.baml
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\AnalyticsView.g.cs
 C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\TasksView.g.cs
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\SettingsView.baml
+C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\Views\SettingsView.g.cs

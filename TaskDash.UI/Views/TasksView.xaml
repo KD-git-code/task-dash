@@ -7,35 +7,45 @@
             <TextBlock Text="Tasks" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <Button Content="+ Add Task" DockPanel.Dock="Right" Padding="12,6"
                     Click="Add_Click" Margin="8,0,0,0"/>
-            <ComboBox x:Name="FilterType" DockPanel.Dock="Right" Width="140" Margin="8,0,0,0"
+            <CheckBox x:Name="ShowArchived" Content="Show archived" DockPanel.Dock="Right"
+                      VerticalAlignment="Center" Margin="8,0,0,0" Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+            <ComboBox x:Name="FilterType" DockPanel.Dock="Right" Width="120" Margin="8,0,0,0"
                       SelectionChanged="Filter_Changed" SelectedIndex="0">
                 <ComboBoxItem Content="All types"/>
                 <ComboBoxItem Content="One-time"/>
                 <ComboBoxItem Content="Daily"/>
                 <ComboBoxItem Content="Custom"/>
             </ComboBox>
-            <ComboBox x:Name="FilterCategory" DockPanel.Dock="Right" Width="140"
+            <ComboBox x:Name="FilterCategory" DockPanel.Dock="Right" Width="130" Margin="8,0,0,0"
                       DisplayMemberPath="Name" SelectionChanged="Filter_Changed"/>
+            <TextBox x:Name="SearchBox" DockPanel.Dock="Right" Width="160" Height="28"
+                     VerticalContentAlignment="Center" Padding="4,0"
+                     TextChanged="SearchBox_TextChanged"/>
+            <TextBlock DockPanel.Dock="Right" Text="Search" VerticalAlignment="Center" Margin="12,0,6,0" Foreground="#666"/>
         </DockPanel>
 
-        <!-- List -->
         <ListView x:Name="TaskList" BorderThickness="1" BorderBrush="#DDD"
                   MouseDoubleClick="TaskList_DoubleClick">
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="Title" Width="200" DisplayMemberBinding="{Binding Title}"/>
                     <GridViewColumn Header="Type" Width="80" DisplayMemberBinding="{Binding TypeLabel}"/>
-                    <GridViewColumn Header="Category" Width="110" DisplayMemberBinding="{Binding CategoryName}"/>
-                    <GridViewColumn Header="Priority" Width="80" DisplayMemberBinding="{Binding PriorityLabel}"/>
+                    <GridViewColumn Header="Category" Width="100" DisplayMemberBinding="{Binding CategoryName}"/>
+                    <GridViewColumn Header="Priority" Width="70" DisplayMemberBinding="{Binding PriorityLabel}"/>
                     <GridViewColumn Header="Deadline" Width="100" DisplayMemberBinding="{Binding DeadlineLabel}"/>
-                    <GridViewColumn Header="" Width="220">
+                    <GridViewColumn Header="Status" Width="70" DisplayMemberBinding="{Binding StatusLabel}"/>
+                    <GridViewColumn Header="" Width="250">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
                                 <StackPanel Orientation="Horizontal">
                                     <Button Content="Edit" Padding="8,2" Margin="0,0,4,0"
                                             Tag="{Binding Id}" Click="Edit_Click"/>
                                     <Button Content="Archive" Padding="8,2" Margin="0,0,4,0"
-                                            Tag="{Binding Id}" Click="Archive_Click"/>
+                                            Tag="{Binding Id}" Click="Archive_Click"
+                                            Visibility="{Binding ArchiveVisibility}"/>
+                                    <Button Content="Restore" Padding="8,2" Margin="0,0,4,0"
+                                            Tag="{Binding Id}" Click="Restore_Click"
+                                            Visibility="{Binding RestoreVisibility}"/>
                                     <Button Content="Delete" Padding="8,2"
                                             Tag="{Binding Id}" Click="Delete_Click"/>
                                 </StackPanel>

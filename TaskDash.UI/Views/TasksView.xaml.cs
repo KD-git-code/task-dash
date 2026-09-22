@@ -12,6 +12,7 @@ public partial class TasksView : UserControl
 {
     private readonly ITaskService _taskService;
     private List<TaskRow> _all = new();
+    private System.Windows.Threading.DispatcherTimer? _searchTimer;
 
     public TasksView()
     {
@@ -26,32 +27,51 @@ public partial class TasksView : UserControl
         var catItems = new List<Category> { new Category { Id = Guid.Empty, Name = "All categories" } };
         catItems.AddRange(cats);
         FilterCategory.ItemsSource = catItems;
-        FilterCategory.SelectedIndex = 0;
+        if (FilterCategory.SelectedIndex < 0)
+            FilterCategory.SelectedIndex = 0;
 
-        var tasks = (await _taskService.GetActiveTasksAsync()).ToList();
-        _all = tasks.Select(t => new TaskRow
-        {
-            Id = t.Id,
-            Title = t.Title,
-            TypeLabel = t.Type switch
-            {
-                TaskType.OneTime => "One-time",
-                TaskType.Daily => "Daily",
-                TaskType.CustomRecurring => "Custom",
-                _ => t.Type.ToString()
-            },
-            CategoryName = t.Category?.Name ?? "—",
-            PriorityLabel = t.Priority.ToString(),
-            DeadlineLabel = t.Deadline?.ToString("d MMM yyyy") ?? "—",
-            Raw = t
-        }).ToList();
+        var active = (await _taskService.GetActiveTasksAsync()).ToList();
+        var archived = ShowArchived.IsChecked == true
+            ? (await _taskService.GetArchivedTasksAsync()).ToList()
+            : new List<TaskItem>();
 
+        _all = active.Concat(archived).Select(ToRow).ToList();
         ApplyFilter();
     }
+
+    private static TaskRow ToRow(TaskItem t) => new()
+    {
+        Id = t.Id,
+        Title = t.Title,
+        TypeLabel = t.Type switch
+        {
+            TaskType.OneTime => "One-time",
+            TaskType.Daily => "Daily",
+            TaskType.CustomRecurring => "Custom",
+            _ => t.Type.ToString()
+        },
+        CategoryName = t.Category?.Name ?? "—",
+        PriorityLabel = t.Priority.ToString(),
+        DeadlineLabel = t.Deadline?.ToString("d MMM yyyy") ?? "—",
+        StatusLabel = t.IsArchived ? "Archived" : "Active",
+        ArchiveVisibility = t.IsArchived ? Visibility.Collapsed : Visibility.Visible,
+        RestoreVisibility = t.IsArchived ? Visibility.Visible : Visibility.Collapsed,
+        Raw = t
+    };
 
     private void ApplyFilter()
     {
         IEnumerable<TaskRow> q = _all;
+
+        var search = SearchBox.Text?.Trim() ?? "";
+        if (!string.IsNullOrEmpty(search))
+        {
+            var s = search.ToLowerInvariant();
+            q = q.Where(r =>
+                r.Title.ToLowerInvariant().Contains(s) ||
+                r.CategoryName.ToLowerInvariant().Contains(s) ||
+                (r.Raw.Notes?.ToLowerInvariant().Contains(s) ?? false));
+        }
 
         if (FilterType.SelectedIndex > 0)
         {
@@ -69,12 +89,39 @@ public partial class TasksView : UserControl
         if (FilterCategory.SelectedItem is Category cat && cat.Id != Guid.Empty)
             q = q.Where(r => r.Raw.CategoryId == cat.Id);
 
+        if (ShowArchived.IsChecked != true)
+            q = q.Where(r => !r.Raw.IsArchived);
+
         TaskList.ItemsSource = q.ToList();
+    }
+
+    private async void Filter_Changed(object sender, RoutedEventArgs e)
+    {
+        // Archived toggle needs a reload from DB
+        if (sender == ShowArchived)
+            await RefreshAsync();
+        else if (_all.Count > 0)
+            ApplyFilter();
     }
 
     private void Filter_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (_all.Count > 0) ApplyFilter();
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _searchTimer?.Stop();
+        _searchTimer = new System.Windows.Threading.DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(200)
+        };
+        _searchTimer.Tick += (s, args) =>
+        {
+            _searchTimer.Stop();
+            ApplyFilter();
+        };
+        _searchTimer.Start();
     }
 
     private async void Add_Click(object sender, RoutedEventArgs e)
@@ -104,6 +151,15 @@ public partial class TasksView : UserControl
                     "Archive", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
             await _taskService.ArchiveTaskAsync(id);
+            await RefreshAsync();
+        }
+    }
+
+    private async void Restore_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: Guid id })
+        {
+            await _taskService.RestoreTaskAsync(id);
             await RefreshAsync();
         }
     }
@@ -141,5 +197,8 @@ public class TaskRow
     public string CategoryName { get; set; } = "";
     public string PriorityLabel { get; set; } = "";
     public string DeadlineLabel { get; set; } = "";
+    public string StatusLabel { get; set; } = "";
+    public Visibility ArchiveVisibility { get; set; }
+    public Visibility RestoreVisibility { get; set; }
     public TaskItem Raw { get; set; } = null!;
 }

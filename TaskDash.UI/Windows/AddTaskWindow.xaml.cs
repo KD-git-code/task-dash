@@ -18,6 +18,8 @@ public partial class AddTaskWindow : Window
         _taskService = App.Services.GetRequiredService<ITaskService>();
         _editing = existing;
 
+        InitTimeBoxes();
+
         if (_editing != null)
         {
             Title = "Edit Task";
@@ -25,6 +27,18 @@ public partial class AddTaskWindow : Window
         }
 
         Loaded += async (s, e) => await LoadAsync();
+    }
+
+    private void InitTimeBoxes()
+    {
+        for (int h = 0; h < 24; h++)
+            HourBox.Items.Add(h.ToString("00"));
+        for (int m = 0; m < 60; m += 5)
+            MinuteBox.Items.Add(m.ToString("00"));
+
+        // Defaults: 21:00
+        HourBox.SelectedIndex = 21;
+        MinuteBox.SelectedIndex = 0; // 00
     }
 
     private async Task LoadAsync()
@@ -35,10 +49,11 @@ public partial class AddTaskWindow : Window
         if (_editing == null)
         {
             if (cats.Count > 0) CategoryBox.SelectedIndex = 0;
+            // Default deadline date = today
+            DeadlinePicker.SelectedDate = DateTime.Today;
             return;
         }
 
-        // Populate for edit
         TitleBox.Text = _editing.Title;
         NotesBox.Text = _editing.Notes ?? "";
         PriorityBox.SelectedIndex = (int)_editing.Priority;
@@ -49,7 +64,17 @@ public partial class AddTaskWindow : Window
             CategoryBox.SelectedIndex = 0;
 
         if (_editing.Deadline.HasValue)
+        {
             DeadlinePicker.SelectedDate = _editing.Deadline.Value.Date;
+            HourBox.SelectedIndex = _editing.Deadline.Value.Hour;
+            var minute = _editing.Deadline.Value.Minute;
+            // Snap to nearest 5-minute slot
+            var idx = MinuteBox.Items.Cast<string>()
+                .Select((s, i) => (s, i))
+                .OrderBy(x => Math.Abs(int.Parse(x.s) - minute))
+                .First().i;
+            MinuteBox.SelectedIndex = idx;
+        }
 
         switch (_editing.Type)
         {
@@ -76,7 +101,21 @@ public partial class AddTaskWindow : Window
                 break;
         }
 
-        // Type is harder to change meaningfully for existing series; keep enabled for now
+        var rem = _editing.Reminders?.FirstOrDefault(r => r.IsEnabled);
+        if (rem == null)
+            ReminderBox.SelectedIndex = 0;
+        else if (rem.OffsetBeforeDeadline == TimeSpan.Zero)
+            ReminderBox.SelectedIndex = 1;
+        else if (rem.OffsetBeforeDeadline == TimeSpan.FromMinutes(15))
+            ReminderBox.SelectedIndex = 2;
+        else if (rem.OffsetBeforeDeadline == TimeSpan.FromMinutes(30))
+            ReminderBox.SelectedIndex = 3;
+        else if (rem.OffsetBeforeDeadline == TimeSpan.FromHours(1))
+            ReminderBox.SelectedIndex = 4;
+        else if (rem.OffsetBeforeDeadline == TimeSpan.FromDays(1))
+            ReminderBox.SelectedIndex = 5;
+        else
+            ReminderBox.SelectedIndex = 1;
     }
 
     private void TypeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -85,6 +124,19 @@ public partial class AddTaskWindow : Window
         WeekdayPanel.Visibility = TypeBox.SelectedIndex == 2
             ? Visibility.Visible
             : Visibility.Collapsed;
+    }
+
+    private DateTime? GetDeadline()
+    {
+        if (!DeadlinePicker.SelectedDate.HasValue)
+            return null;
+
+        var hour = HourBox.SelectedIndex >= 0 ? HourBox.SelectedIndex : 21;
+        var minute = 0;
+        if (MinuteBox.SelectedItem is string ms && int.TryParse(ms, out var m))
+            minute = m;
+
+        return DeadlinePicker.SelectedDate.Value.Date.AddHours(hour).AddMinutes(minute);
     }
 
     private async void Create_Click(object sender, RoutedEventArgs e)
@@ -101,13 +153,14 @@ public partial class AddTaskWindow : Window
             if (_editing == null)
             {
                 var task = BuildNewTask(title);
+                ApplyReminder(task);
                 ResultTask = await _taskService.CreateTaskAsync(task);
             }
             else
             {
                 ApplyToExisting(_editing, title);
+                ApplyReminder(_editing);
                 await _taskService.UpdateTaskAsync(_editing);
-                // Re-generate instances for the near window after edit
                 await _taskService.EnsureInstancesAroundTodayAsync();
                 ResultTask = _editing;
             }
@@ -128,11 +181,9 @@ public partial class AddTaskWindow : Window
             Title = title,
             Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim(),
             Priority = (Priority)PriorityBox.SelectedIndex,
-            CategoryId = CategoryBox.SelectedValue as Guid?
+            CategoryId = CategoryBox.SelectedValue as Guid?,
+            Deadline = GetDeadline()
         };
-
-        if (DeadlinePicker.SelectedDate.HasValue)
-            task.Deadline = DeadlinePicker.SelectedDate.Value.Date.AddHours(23).AddMinutes(59);
 
         ApplyTypeAndRecurrence(task);
         return task;
@@ -144,9 +195,34 @@ public partial class AddTaskWindow : Window
         task.Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim();
         task.Priority = (Priority)PriorityBox.SelectedIndex;
         task.CategoryId = CategoryBox.SelectedValue as Guid?;
-        task.Deadline = DeadlinePicker.SelectedDate?.Date.AddHours(23).AddMinutes(59);
-
+        task.Deadline = GetDeadline();
         ApplyTypeAndRecurrence(task);
+    }
+
+    private void ApplyReminder(TaskItem task)
+    {
+        task.Reminders ??= new List<Reminder>();
+        task.Reminders.Clear();
+
+        TimeSpan? offset = ReminderBox.SelectedIndex switch
+        {
+            1 => TimeSpan.Zero,
+            2 => TimeSpan.FromMinutes(15),
+            3 => TimeSpan.FromMinutes(30),
+            4 => TimeSpan.FromHours(1),
+            5 => TimeSpan.FromDays(1),
+            _ => null
+        };
+
+        if (offset.HasValue)
+        {
+            task.Reminders.Add(new Reminder
+            {
+                TaskId = task.Id,
+                OffsetBeforeDeadline = offset.Value,
+                IsEnabled = true
+            });
+        }
     }
 
     private void ApplyTypeAndRecurrence(TaskItem task)
