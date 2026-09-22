@@ -32,6 +32,7 @@ public class TaskService : ITaskService
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
+            .Include(t => t.Reminders)
             .FirstOrDefaultAsync(t => t.Id == id);
     }
 
