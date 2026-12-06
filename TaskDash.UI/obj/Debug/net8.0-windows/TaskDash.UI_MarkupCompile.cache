@@ -4,17 +4,17 @@
 winexe
 C#
 .cs
-C:\Scripts\TaskDashfff\task-dash\TaskDash.UI\obj\Debug\net8.0-windows\
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\
 TaskDash.UI
 none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP
-C:\Scripts\TaskDashfff\task-dash\TaskDash.UI\App.xaml
-91624900041
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\App.xaml
+102030849265
 
-121581851514
-2381391192800
-MainWindow.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\PlanningView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;
+14653750177
+2392086199258
+MainWindow.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\PlanningView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;Windows\RecurrenceScopeDialog.xaml;
 
 False
 

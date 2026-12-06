@@ -65,6 +65,7 @@ public class TaskService : ITaskService
         var existing = await _db.Tasks
             .Include(t => t.Reminders)
             .Include(t => t.Recurrence)
+            .Include(t => t.Instances)
             .FirstOrDefaultAsync(t => t.Id == task.Id);
         if (existing == null) return;
 
@@ -90,30 +91,73 @@ public class TaskService : ITaskService
             }
         }
 
-        // Recurrence
+        // Recurrence definition
         if (task.Type == TaskType.CustomRecurring && task.Recurrence != null)
         {
             if (existing.Recurrence == null)
             {
-                task.Recurrence.TaskId = existing.Id;
-                existing.Recurrence = task.Recurrence;
+                existing.Recurrence = new RecurrenceRule { TaskId = existing.Id };
             }
-            else
-            {
-                existing.Recurrence.Type = task.Recurrence.Type;
-                existing.Recurrence.Interval = task.Recurrence.Interval;
-                existing.Recurrence.DaysOfWeek = task.Recurrence.DaysOfWeek;
-                existing.Recurrence.DayOfMonth = task.Recurrence.DayOfMonth;
-                existing.Recurrence.EndDate = task.Recurrence.EndDate;
-            }
+            existing.Recurrence.Type = task.Recurrence.Type;
+            existing.Recurrence.Interval = task.Recurrence.Interval;
+            existing.Recurrence.DaysOfWeek = task.Recurrence.DaysOfWeek;
+            existing.Recurrence.DayOfMonth = task.Recurrence.DayOfMonth;
+            existing.Recurrence.MonthlyMode = task.Recurrence.MonthlyMode;
+            existing.Recurrence.Weekday = task.Recurrence.Weekday;
+            existing.Recurrence.EndDate = task.Recurrence.EndDate;
+            existing.Recurrence.MaxOccurrences = task.Recurrence.MaxOccurrences;
         }
-        else if (existing.Recurrence != null && task.Type != TaskType.CustomRecurring)
+        else if (existing.Recurrence != null)
         {
             _db.RecurrenceRules.Remove(existing.Recurrence);
             existing.Recurrence = null;
         }
 
         await _db.SaveChangesAsync();
+
+        // Keep instances in sync with the new definition (calendar / today / analytics)
+        await SyncInstancesWithDefinitionAsync(existing);
+    }
+
+    /// <summary>
+    /// Removes future instances that no longer match the rule, then regenerates
+    /// the near-term window. Historical completed/skipped instances are kept.
+    /// </summary>
+    private async Task SyncInstancesWithDefinitionAsync(TaskItem task)
+    {
+        // Reload with instances + recurrence for accurate ShouldOccurOn checks
+        var tracked = await _db.Tasks
+            .Include(t => t.Recurrence)
+            .Include(t => t.Instances)
+            .FirstOrDefaultAsync(t => t.Id == task.Id);
+        if (tracked == null) return;
+
+        var today = DateTime.Today;
+        var horizon = today.AddDays(60);
+
+        // Drop future (and today pending) instances that no longer belong
+        var toRemove = tracked.Instances
+            .Where(i =>
+            {
+                var d = i.ScheduledDate.Date;
+                // Never destroy historical completion records before today
+                if (d < today && i.Status is CompletionStatus.Completed or CompletionStatus.Skipped)
+                    return false;
+                // Remove anything from today onward that the rule no longer schedules
+                if (d >= today && !_recurrence.ShouldOccurOn(tracked, d))
+                    return true;
+                // One-time: also remove other future dates if deadline moved
+                if (tracked.Type == TaskType.OneTime && d >= today && !_recurrence.ShouldOccurOn(tracked, d))
+                    return true;
+                return false;
+            })
+            .ToList();
+
+        if (toRemove.Count > 0)
+            _db.TaskInstances.RemoveRange(toRemove);
+
+        await _db.SaveChangesAsync();
+        await _recurrence.GenerateInstancesAsync(tracked, today.AddDays(-7), horizon);
     }
 
     public async Task DeleteTaskAsync(Guid id)
@@ -298,5 +342,387 @@ public class TaskService : ITaskService
     public async Task<string> GetTaskTagsTextAsync(Guid taskId)
     {
         return await TagHelper.GetTagsTextAsync(_db, taskId);
+    }
+
+    // ------------------------------------------------------------------
+    // Series edit / delete
+    // ------------------------------------------------------------------
+
+    public async Task UpdateRecurringTaskAsync(
+        Guid taskId,
+        Guid? instanceId,
+        TaskItem updatedDefinition,
+        RecurrenceEditScope scope)
+    {
+        var task = await _db.Tasks
+            .Include(t => t.Recurrence)
+            .Include(t => t.Reminders)
+            .Include(t => t.Instances)
+            .FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task == null) return;
+
+        switch (scope)
+        {
+            case RecurrenceEditScope.ThisOccurrenceOnly:
+            {
+                if (!instanceId.HasValue) return;
+                var instance = task.Instances.FirstOrDefault(i => i.Id == instanceId.Value);
+                if (instance == null) return;
+
+                // Detach: create a one-time task for this date only, remove the instance from the series
+                var oneTime = new TaskItem
+                {
+                    Id = Guid.NewGuid(),
+                    Title = updatedDefinition.Title,
+                    Description = updatedDefinition.Description,
+                    Type = TaskType.OneTime,
+                    CategoryId = updatedDefinition.CategoryId,
+                    Priority = updatedDefinition.Priority,
+                    CreatedAt = DateTime.Now,
+                    StartDate = instance.ScheduledDate,
+                    Deadline = updatedDefinition.Deadline ?? instance.ScheduledDate,
+                    Notes = updatedDefinition.Notes,
+                    IsArchived = false
+                };
+                _db.Tasks.Add(oneTime);
+
+                // Move completion state to the new one-time instance
+                _db.TaskInstances.Remove(instance);
+                _db.TaskInstances.Add(new TaskInstance
+                {
+                    TaskId = oneTime.Id,
+                    ScheduledDate = instance.ScheduledDate,
+                    Status = instance.Status,
+                    CompletedAt = instance.CompletedAt,
+                    Notes = instance.Notes
+                });
+                await _db.SaveChangesAsync();
+                break;
+            }
+
+            case RecurrenceEditScope.ThisAndFuture:
+            {
+                if (!instanceId.HasValue) return;
+                var instance = task.Instances.FirstOrDefault(i => i.Id == instanceId.Value);
+                if (instance == null) return;
+
+                var splitDate = instance.ScheduledDate.Date;
+
+                // End the old series just before the split date
+                if (task.Recurrence != null)
+                    task.Recurrence.EndDate = splitDate.AddDays(-1);
+
+                // Delete future instances of the old series (keep past + the split instance will be recreated)
+                var future = task.Instances.Where(i => i.ScheduledDate.Date >= splitDate).ToList();
+                _db.TaskInstances.RemoveRange(future);
+
+                // Create a new series starting at splitDate with the updated definition
+                var newTask = new TaskItem
+                {
+                    Id = Guid.NewGuid(),
+                    Title = updatedDefinition.Title,
+                    Description = updatedDefinition.Description,
+                    Type = updatedDefinition.Type,
+                    CategoryId = updatedDefinition.CategoryId,
+                    Priority = updatedDefinition.Priority,
+                    CreatedAt = DateTime.Now,
+                    StartDate = splitDate,
+                    Deadline = updatedDefinition.Deadline,
+                    Notes = updatedDefinition.Notes,
+                    IsArchived = false
+                };
+                if (updatedDefinition.Type == TaskType.CustomRecurring && updatedDefinition.Recurrence != null)
+                {
+                    newTask.Recurrence = new RecurrenceRule
+                    {
+                        Type = updatedDefinition.Recurrence.Type,
+                        Interval = updatedDefinition.Recurrence.Interval,
+                        DaysOfWeek = updatedDefinition.Recurrence.DaysOfWeek,
+                        DayOfMonth = updatedDefinition.Recurrence.DayOfMonth,
+                        MonthlyMode = updatedDefinition.Recurrence.MonthlyMode,
+                        Weekday = updatedDefinition.Recurrence.Weekday,
+                        EndDate = updatedDefinition.Recurrence.EndDate,
+                        MaxOccurrences = updatedDefinition.Recurrence.MaxOccurrences
+                    };
+                }
+                else if (updatedDefinition.Type == TaskType.Daily)
+                {
+                    newTask.Type = TaskType.Daily;
+                }
+
+                _db.Tasks.Add(newTask);
+                await _db.SaveChangesAsync();
+                await _recurrence.GenerateInstancesAsync(newTask, splitDate, DateTime.Today.AddDays(30));
+                break;
+            }
+
+            case RecurrenceEditScope.EntireSeries:
+            default:
+            {
+                // Update definition in place, then fully re-sync instances with the new rule
+                task.Title = updatedDefinition.Title;
+                task.Description = updatedDefinition.Description;
+                task.Type = updatedDefinition.Type;
+                task.CategoryId = updatedDefinition.CategoryId;
+                task.Priority = updatedDefinition.Priority;
+                task.StartDate = updatedDefinition.StartDate ?? task.StartDate;
+                task.Deadline = updatedDefinition.Deadline;
+                task.Notes = updatedDefinition.Notes;
+
+                if (updatedDefinition.Type == TaskType.CustomRecurring && updatedDefinition.Recurrence != null)
+                {
+                    if (task.Recurrence == null)
+                        task.Recurrence = new RecurrenceRule { TaskId = task.Id };
+                    task.Recurrence.Type = updatedDefinition.Recurrence.Type;
+                    task.Recurrence.Interval = updatedDefinition.Recurrence.Interval;
+                    task.Recurrence.DaysOfWeek = updatedDefinition.Recurrence.DaysOfWeek;
+                    task.Recurrence.DayOfMonth = updatedDefinition.Recurrence.DayOfMonth;
+                    task.Recurrence.MonthlyMode = updatedDefinition.Recurrence.MonthlyMode;
+                    task.Recurrence.Weekday = updatedDefinition.Recurrence.Weekday;
+                    task.Recurrence.EndDate = updatedDefinition.Recurrence.EndDate;
+                    task.Recurrence.MaxOccurrences = updatedDefinition.Recurrence.MaxOccurrences;
+                }
+                else if (task.Recurrence != null)
+                {
+                    // Switching to OneTime or Daily — drop the custom rule
+                    _db.RecurrenceRules.Remove(task.Recurrence);
+                    task.Recurrence = null;
+                }
+
+                // Replace reminders if provided
+                if (updatedDefinition.Reminders != null)
+                {
+                    if (task.Reminders.Count > 0)
+                        _db.Reminders.RemoveRange(task.Reminders);
+                    foreach (var r in updatedDefinition.Reminders)
+                    {
+                        r.TaskId = task.Id;
+                        task.Reminders.Add(r);
+                    }
+                }
+
+                await _db.SaveChangesAsync();
+                await SyncInstancesWithDefinitionAsync(task);
+                break;
+            }
+        }
+    }
+
+    public async Task DeleteRecurringAsync(
+        Guid taskId,
+        Guid? instanceId,
+        RecurrenceEditScope scope,
+        bool hardDelete = false)
+    {
+        var task = await _db.Tasks
+            .Include(t => t.Recurrence)
+            .Include(t => t.Instances)
+            .FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task == null) return;
+
+        switch (scope)
+        {
+            case RecurrenceEditScope.ThisOccurrenceOnly:
+            {
+                if (!instanceId.HasValue) return;
+                var instance = task.Instances.FirstOrDefault(i => i.Id == instanceId.Value);
+                if (instance == null) return;
+                _db.TaskInstances.Remove(instance);
+                await _db.SaveChangesAsync();
+                break;
+            }
+
+            case RecurrenceEditScope.ThisAndFuture:
+            {
+                if (!instanceId.HasValue) return;
+                var instance = task.Instances.FirstOrDefault(i => i.Id == instanceId.Value);
+                if (instance == null) return;
+                var splitDate = instance.ScheduledDate.Date;
+
+                if (task.Recurrence != null)
+                    task.Recurrence.EndDate = splitDate.AddDays(-1);
+
+                var future = task.Instances.Where(i => i.ScheduledDate.Date >= splitDate).ToList();
+                _db.TaskInstances.RemoveRange(future);
+                await _db.SaveChangesAsync();
+                break;
+            }
+
+            case RecurrenceEditScope.EntireSeries:
+            default:
+            {
+                if (hardDelete)
+                {
+                    // Cascade will remove instances, recurrence, reminders
+                    _db.Tasks.Remove(task);
+                }
+                else
+                {
+                    task.IsArchived = true;
+                    if (task.Recurrence != null)
+                        task.Recurrence.EndDate = DateTime.Today.AddDays(-1);
+                }
+                await _db.SaveChangesAsync();
+                break;
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Dependencies
+    // ------------------------------------------------------------------
+
+    public async Task AddDependencyAsync(Guid dependentTaskId, Guid prerequisiteTaskId)
+    {
+        if (dependentTaskId == prerequisiteTaskId)
+            throw new InvalidOperationException("A task cannot depend on itself.");
+
+        // Prevent simple cycles: prerequisite must not already depend (directly) on dependent
+        var reverseExists = await _db.TaskDependencies
+            .AnyAsync(d => d.DependentTaskId == prerequisiteTaskId && d.PrerequisiteTaskId == dependentTaskId);
+        if (reverseExists)
+            throw new InvalidOperationException("Adding this dependency would create a cycle.");
+
+        var exists = await _db.TaskDependencies
+            .AnyAsync(d => d.DependentTaskId == dependentTaskId && d.PrerequisiteTaskId == prerequisiteTaskId);
+        if (exists) return;
+
+        _db.TaskDependencies.Add(new TaskDependency
+        {
+            DependentTaskId = dependentTaskId,
+            PrerequisiteTaskId = prerequisiteTaskId
+        });
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task RemoveDependencyAsync(Guid dependentTaskId, Guid prerequisiteTaskId)
+    {
+        var link = await _db.TaskDependencies
+            .FirstOrDefaultAsync(d => d.DependentTaskId == dependentTaskId && d.PrerequisiteTaskId == prerequisiteTaskId);
+        if (link == null) return;
+        _db.TaskDependencies.Remove(link);
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task<IReadOnlyList<TaskItem>> GetPrerequisitesAsync(Guid taskId)
+    {
+        return await _db.TaskDependencies
+            .Where(d => d.DependentTaskId == taskId)
+            .Include(d => d.PrerequisiteTask)
+                .ThenInclude(t => t.Category)
+            .Select(d => d.PrerequisiteTask)
+            .ToListAsync();
+    }
+
+    public async Task<IReadOnlyList<TaskItem>> GetDependentsAsync(Guid taskId)
+    {
+        return await _db.TaskDependencies
+            .Where(d => d.PrerequisiteTaskId == taskId)
+            .Include(d => d.DependentTask)
+                .ThenInclude(t => t.Category)
+            .Select(d => d.DependentTask)
+            .ToListAsync();
+    }
+
+    public async Task<bool> IsBlockedAsync(Guid taskId)
+    {
+        // A task is blocked if any prerequisite has no completed instance
+        // (for one-time: the single instance; for recurring we consider the series "done" only if latest is completed — simplified: any incomplete prerequisite instance that is overdue or pending counts)
+        var prereqIds = await _db.TaskDependencies
+            .Where(d => d.DependentTaskId == taskId)
+            .Select(d => d.PrerequisiteTaskId)
+            .ToListAsync();
+
+        if (prereqIds.Count == 0) return false;
+
+        foreach (var pid in prereqIds)
+        {
+            var hasCompleted = await _db.TaskInstances
+                .AnyAsync(i => i.TaskId == pid && i.Status == CompletionStatus.Completed);
+            if (!hasCompleted)
+                return true; // at least one prerequisite never completed
+        }
+        return false;
+    }
+
+    // ------------------------------------------------------------------
+    // Advanced filtering
+    // ------------------------------------------------------------------
+
+    public async Task<IEnumerable<TaskItem>> FilterTasksAsync(TaskFilter filter)
+    {
+        var q = _db.Tasks
+            .Include(t => t.Category)
+            .Include(t => t.Recurrence)
+            .Include(t => t.TaskTags)
+                .ThenInclude(tt => tt.Tag)
+            .Include(t => t.Instances)
+            .AsQueryable();
+
+        if (filter.IsArchived == true)
+            q = q.Where(t => t.IsArchived);
+        else if (filter.IsArchived == false || filter.IsArchived == null)
+            q = q.Where(t => !t.IsArchived);
+
+        if (filter.CategoryId.HasValue && filter.CategoryId.Value != Guid.Empty)
+            q = q.Where(t => t.CategoryId == filter.CategoryId);
+
+        if (filter.Priority.HasValue)
+            q = q.Where(t => t.Priority == filter.Priority);
+
+        if (filter.Type.HasValue)
+            q = q.Where(t => t.Type == filter.Type);
+
+        if (filter.IsRecurring == true)
+            q = q.Where(t => t.Type == TaskType.Daily || t.Type == TaskType.CustomRecurring);
+        else if (filter.IsRecurring == false)
+            q = q.Where(t => t.Type == TaskType.OneTime);
+
+        if (!string.IsNullOrWhiteSpace(filter.Tag))
+        {
+            var tag = filter.Tag.Trim().TrimStart('#').ToLowerInvariant();
+            q = q.Where(t => t.TaskTags.Any(tt => tt.Tag.Name.ToLower() == tag));
+        }
+
+        if (filter.DeadlineFrom.HasValue)
+            q = q.Where(t => t.Deadline != null && t.Deadline >= filter.DeadlineFrom);
+        if (filter.DeadlineTo.HasValue)
+            q = q.Where(t => t.Deadline != null && t.Deadline <= filter.DeadlineTo);
+
+        if (!string.IsNullOrWhiteSpace(filter.SearchText))
+        {
+            var s = filter.SearchText.Trim().ToLowerInvariant();
+            q = q.Where(t =>
+                t.Title.ToLower().Contains(s) ||
+                (t.Description != null && t.Description.ToLower().Contains(s)) ||
+                (t.Notes != null && t.Notes.ToLower().Contains(s)) ||
+                (t.Category != null && t.Category.Name.ToLower().Contains(s)) ||
+                t.TaskTags.Any(tt => tt.Tag.Name.ToLower().Contains(s)));
+        }
+
+        if (filter.IsOverdue == true)
+        {
+            var today = DateTime.Today;
+            q = q.Where(t => t.Instances.Any(i =>
+                i.ScheduledDate.Date < today &&
+                i.Status != CompletionStatus.Completed &&
+                i.Status != CompletionStatus.Skipped));
+        }
+
+        // InstanceStatus is applied as a post-filter against today's instance when requested
+        var list = await q.OrderBy(t => t.Title).ToListAsync();
+
+        if (filter.InstanceStatus.HasValue)
+        {
+            var today = DateTime.Today;
+            var status = filter.InstanceStatus.Value;
+            list = list.Where(t =>
+            {
+                var inst = t.Instances?.FirstOrDefault(i => i.ScheduledDate.Date == today);
+                return inst != null && inst.Status == status;
+            }).ToList();
+        }
+
+        return list;
     }
 }

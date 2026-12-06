@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj": {}
+    "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj": {}
   },
   "projects": {
-    "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj": {
+    "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj",
+        "projectUniqueName": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj",
         "projectName": "TaskDash.Core",
-        "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj",
+        "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj",
         "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-        "outputPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Core\\obj\\",
+        "outputPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Core\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
           "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"

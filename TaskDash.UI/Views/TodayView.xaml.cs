@@ -17,6 +17,14 @@ public partial class TodayView : System.Windows.Controls.UserControl
         InitializeComponent();
         _taskService = App.Services.GetRequiredService<ITaskService>();
         Loaded += async (s, e) => await RefreshAsync();
+        AppEvents.DataChanged += OnDataChanged;
+        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+    }
+
+    private async void OnDataChanged()
+    {
+        if (!IsLoaded) return;
+        await RefreshAsync();
     }
 
     private async Task RefreshAsync()
@@ -82,6 +90,7 @@ public partial class TodayView : System.Windows.Controls.UserControl
         if (sender is CheckBox { Tag: Guid id })
         {
             await _taskService.CompleteInstanceAsync(id);
+            AppEvents.RaiseDataChanged();
             await RefreshAsync();
         }
     }
@@ -91,6 +100,7 @@ public partial class TodayView : System.Windows.Controls.UserControl
         if (sender is CheckBox { Tag: Guid id })
         {
             await _taskService.UncompleteInstanceAsync(id);
+            AppEvents.RaiseDataChanged();
             await RefreshAsync();
         }
     }

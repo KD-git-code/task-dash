@@ -14,6 +14,7 @@ public class TaskDashDbContext : DbContext
     public DbSet<TaskTag> TaskTags => Set<TaskTag>();
     public DbSet<RecurrenceRule> RecurrenceRules => Set<RecurrenceRule>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<TaskDependency> TaskDependencies => Set<TaskDependency>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,12 +57,27 @@ public class TaskDashDbContext : DbContext
         modelBuilder.Entity<RecurrenceRule>(e =>
         {
             e.HasKey(x => x.Id);
+            // MonthlyMode and Weekday are simple columns; defaults handled by entity
         });
 
         modelBuilder.Entity<Reminder>(e =>
         {
             e.HasKey(x => x.Id);
             e.HasOne(x => x.Task).WithMany(t => t.Reminders).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskDependency>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasOne(x => x.DependentTask)
+                .WithMany(t => t.Dependencies)
+                .HasForeignKey(x => x.DependentTaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.PrerequisiteTask)
+                .WithMany(t => t.Dependents)
+                .HasForeignKey(x => x.PrerequisiteTaskId)
+                .OnDelete(DeleteBehavior.Restrict); // don't cascade-delete the prerequisite
+            e.HasIndex(x => new { x.DependentTaskId, x.PrerequisiteTaskId }).IsUnique();
         });
 
         // Seed default categories

@@ -9,11 +9,22 @@ using TaskDash.UI.Windows;
 
 namespace TaskDash.UI.Views;
 
-public partial class CalendarView : System.Windows.Controls.UserControl
+public partial class CalendarView : UserControl
 {
     private readonly IPlanningService _planning;
     private int _year;
     private int _month;
+
+    // GitHub-style greens (activity intensity by completed count)
+    private static readonly SolidColorBrush Level0 = BrushFrom("#EBEDF0"); // none
+    private static readonly SolidColorBrush Level1 = BrushFrom("#9BE9A8"); // low
+    private static readonly SolidColorBrush Level2 = BrushFrom("#40C463"); // moderate
+    private static readonly SolidColorBrush Level3 = BrushFrom("#30A14E"); // high
+    private static readonly SolidColorBrush Level4 = BrushFrom("#216E39"); // very high
+    // Incomplete / poor day (had tasks but low completion)
+    private static readonly SolidColorBrush LevelMiss = BrushFrom("#F0C0A0");
+    private static readonly SolidColorBrush OutsideMonth = BrushFrom("#F5F5F5");
+    private static readonly SolidColorBrush TodayBorder = BrushFrom("#0078D4");
 
     public CalendarView()
     {
@@ -21,7 +32,53 @@ public partial class CalendarView : System.Windows.Controls.UserControl
         _planning = App.Services.GetRequiredService<IPlanningService>();
         _year = DateTime.Today.Year;
         _month = DateTime.Today.Month;
-        Loaded += async (s, e) => await LoadMonthAsync();
+        Loaded += async (_, _) => await LoadMonthAsync();
+        AppEvents.DataChanged += OnDataChanged;
+        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+    }
+
+    private async void OnDataChanged()
+    {
+        if (!IsLoaded) return;
+        await LoadMonthAsync();
+    }
+
+    private static SolidColorBrush BrushFrom(string hex)
+    {
+        return (SolidColorBrush)new BrushConverter().ConvertFrom(hex)!;
+    }
+
+    /// <summary>
+    /// GitHub-style intensity based on how many tasks were completed that day.
+    /// Days with scheduled tasks but near-zero completion get a muted warning tint.
+    /// </summary>
+    private static SolidColorBrush HeatBrush(int total, int completed)
+    {
+        if (total <= 0)
+            return Level0;
+
+        var rate = completed * 100.0 / total;
+
+        // Scheduled work but almost nothing finished → warning tint
+        if (completed == 0 || rate < 25)
+            return LevelMiss;
+
+        // Intensity by completed count (like GitHub contribution squares)
+        return completed switch
+        {
+            1 => Level1,
+            2 => Level2,
+            3 => Level3,
+            _ => Level4 // 4+
+        };
+    }
+
+    private static bool UseLightText(int total, int completed)
+    {
+        if (total <= 0) return false;
+        if (completed == 0) return false;
+        // Dark greens need white text
+        return completed >= 3;
     }
 
     private async Task LoadMonthAsync()
@@ -34,25 +91,24 @@ public partial class CalendarView : System.Windows.Controls.UserControl
             .ToDictionary(g => g.Key, g => g.ToList());
 
         var first = new DateTime(_year, _month, 1);
-        int offset = ((int)first.DayOfWeek + 6) % 7;
+        int offset = ((int)first.DayOfWeek + 6) % 7; // Monday start
         int daysInMonth = DateTime.DaysInMonth(_year, _month);
 
         for (int i = 0; i < 42; i++)
         {
             var cell = new Border
             {
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xE0, 0xE0, 0xE0)),
+                BorderBrush = BrushFrom("#E0E0E0"),
                 BorderThickness = new Thickness(0.5),
                 Margin = new Thickness(1),
                 Padding = new Thickness(4),
-                Background = Brushes.White,
                 MinHeight = 72
             };
 
             int dayNum = i - offset + 1;
             if (dayNum < 1 || dayNum > daysInMonth)
             {
-                cell.Background = new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0));
+                cell.Background = OutsideMonth;
                 MonthGrid.Children.Add(cell);
                 continue;
             }
@@ -63,26 +119,25 @@ public partial class CalendarView : System.Windows.Controls.UserControl
 
             int completed = dayInstances.Count(x => x.Status == CompletionStatus.Completed);
             int total = dayInstances.Count;
-            double rate = total == 0 ? -1 : completed * 100.0 / total;
+
+            cell.Background = HeatBrush(total, completed);
 
             if (day == DateTime.Today)
             {
-                cell.BorderBrush = new SolidColorBrush(Color.FromRgb(0x00, 0x78, 0xD4));
+                cell.BorderBrush = TodayBorder;
                 cell.BorderThickness = new Thickness(2);
             }
 
-            if (rate >= 0)
-            {
-                byte alpha = (byte)Math.Clamp(30 + (int)(rate * 1.2), 30, 180);
-                cell.Background = new SolidColorBrush(Color.FromArgb(alpha, 0x00, 0x78, 0xD4));
-            }
+            var lightText = UseLightText(total, completed);
+            var textBrush = lightText ? Brushes.White : Brushes.Black;
 
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock
             {
                 Text = dayNum.ToString(),
                 FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 0, 0, 4)
+                Margin = new Thickness(0, 0, 0, 4),
+                Foreground = textBrush
             });
 
             foreach (var inst in dayInstances.Take(3))
@@ -94,6 +149,7 @@ public partial class CalendarView : System.Windows.Controls.UserControl
                     Text = mark + inst.Task.Title,
                     FontSize = 10,
                     TextTrimming = TextTrimming.CharacterEllipsis,
+                    Foreground = textBrush,
                     ToolTip = inst.Task.Title + "\n" + inst.Status
                 });
             }
@@ -103,20 +159,21 @@ public partial class CalendarView : System.Windows.Controls.UserControl
                 {
                     Text = "+" + (dayInstances.Count - 3) + " more",
                     FontSize = 10,
-                    Foreground = Brushes.Gray
+                    Foreground = lightText ? Brushes.White : Brushes.Gray
                 });
             }
 
             cell.Child = panel;
             cell.Cursor = Cursors.Hand;
             cell.ToolTip = total == 0
-                ? day.ToString("d MMMM yyyy") + "\nDouble-click for details"
-                : string.Format("{0:d MMMM yyyy}\nCompleted: {1}/{2}\nCompletion: {3:0.0}%\nDouble-click for details",
-                    day, completed, total, total > 0 ? completed * 100.0 / total : 0);
+                ? day.ToString("d MMMM yyyy") + "\nNo scheduled tasks\nDouble-click for details"
+                : string.Format(
+                    "{0:d MMMM yyyy}\nCompleted: {1}/{2}\nCompletion: {3:0.0}%\nDouble-click for details",
+                    day, completed, total, completed * 100.0 / total);
 
             var dayCopy = day;
             var instancesCopy = dayInstances.ToList();
-            cell.MouseLeftButtonDown += (s, e) =>
+            cell.MouseLeftButtonDown += (_, e) =>
             {
                 if (e.ClickCount == 2)
                 {
@@ -153,5 +210,4 @@ public partial class CalendarView : System.Windows.Controls.UserControl
         _month = today.Month;
         await LoadMonthAsync();
     }
-
 }

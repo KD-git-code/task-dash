@@ -21,3 +21,14 @@ C:\Scripts\TaskDashfff\task-dash\TaskDash.Core\bin\Debug\net8.0\TaskDash.Core.de
 C:\Scripts\TaskDashfff\task-dash\TaskDash.Core\bin\Debug\net8.0\TaskDash.Core.dll
 C:\Scripts\TaskDashfff\task-dash\TaskDash.Core\bin\Debug\net8.0\TaskDash.Core.pdb
 C:\Scripts\TaskDashfff\task-dash\TaskDash.Core\obj\Debug\net8.0\ref\TaskDash.Core.dll
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\bin\Debug\net8.0\TaskDash.Core.deps.json
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\bin\Debug\net8.0\TaskDash.Core.dll
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\bin\Debug\net8.0\TaskDash.Core.pdb
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\TaskDash.Core.GeneratedMSBuildEditorConfig.editorconfig
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\TaskDash.Core.AssemblyInfoInputs.cache
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\TaskDash.Core.AssemblyInfo.cs
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\TaskDash.Core.csproj.CoreCompileInputs.cache
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\TaskDash.Core.dll
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\refint\TaskDash.Core.dll
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\TaskDash.Core.pdb
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Core\obj\Debug\net8.0\ref\TaskDash.Core.dll

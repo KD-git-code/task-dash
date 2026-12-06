@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TaskDash.Application.Interfaces;
 using TaskDash.Application.Services;
 using TaskDash.Infrastructure.Data;
+using TaskDash.UI.Services;
 
 namespace TaskDash.UI;
 
@@ -38,6 +39,9 @@ public partial class App : System.Windows.Application
 
         Services = services.BuildServiceProvider();
 
+        // Native toast activation (Complete / Snooze / Open) even when app is in background
+        WindowsToastService.EnsureActivationHandler();
+
         using (var scope = Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TaskDashDbContext>();
@@ -58,8 +62,25 @@ public partial class App : System.Windows.Application
 
     private static void TryAddReminderColumns(TaskDashDbContext db)
     {
+        // Best-effort schema upgrades for existing installs (EnsureCreated does not alter)
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Reminders ADD COLUMN LastTriggeredAt TEXT NULL"); } catch { }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE Reminders ADD COLUMN SnoozeUntil TEXT NULL"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE RecurrenceRules ADD COLUMN MonthlyMode INTEGER NOT NULL DEFAULT 0"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE RecurrenceRules ADD COLUMN Weekday INTEGER NULL"); } catch { }
+        try
+        {
+            db.Database.ExecuteSqlRaw(@"
+CREATE TABLE IF NOT EXISTS TaskDependencies (
+    Id TEXT NOT NULL PRIMARY KEY,
+    DependentTaskId TEXT NOT NULL,
+    PrerequisiteTaskId TEXT NOT NULL,
+    FOREIGN KEY (DependentTaskId) REFERENCES Tasks(Id) ON DELETE CASCADE,
+    FOREIGN KEY (PrerequisiteTaskId) REFERENCES Tasks(Id) ON DELETE RESTRICT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS IX_TaskDependencies_Dependent_Prerequisite
+    ON TaskDependencies (DependentTaskId, PrerequisiteTaskId);");
+        }
+        catch { }
     }
 
     private async Task CheckRemindersAsync()
@@ -72,7 +93,12 @@ public partial class App : System.Windows.Application
 
             foreach (var item in due)
             {
-                ShowToast(item.TaskTitle, item.Message);
+                WindowsToastService.ShowReminderToast(
+                    item.ReminderId,
+                    item.TaskId,
+                    item.InstanceId,
+                    item.TaskTitle,
+                    item.Message);
                 await monitor.MarkTriggeredAsync(item.ReminderId);
             }
         }

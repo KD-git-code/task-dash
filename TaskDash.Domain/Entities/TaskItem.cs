@@ -21,6 +21,12 @@ public class TaskItem
     public ICollection<TaskInstance> Instances { get; set; } = new List<TaskInstance>();
     public ICollection<TaskTag> TaskTags { get; set; } = new List<TaskTag>();
     public ICollection<Reminder> Reminders { get; set; } = new List<Reminder>();
+
+    /// <summary>Tasks that this task depends on (must be completed first).</summary>
+    public ICollection<TaskDependency> Dependencies { get; set; } = new List<TaskDependency>();
+
+    /// <summary>Tasks that depend on this task.</summary>
+    public ICollection<TaskDependency> Dependents { get; set; } = new List<TaskDependency>();
 }
 
 public enum TaskType
@@ -36,4 +42,19 @@ public enum Priority
     Normal,
     High,
     Critical
+}
+
+/// <summary>
+/// Scope used when editing or deleting a recurring task / instance.
+/// </summary>
+public enum RecurrenceEditScope
+{
+    /// <summary>Affect only the selected instance (detach it from the series if needed).</summary>
+    ThisOccurrenceOnly,
+
+    /// <summary>Affect this instance and all future instances; leave past history intact.</summary>
+    ThisAndFuture,
+
+    /// <summary>Affect the entire recurring series (definition + all instances).</summary>
+    EntireSeries
 }

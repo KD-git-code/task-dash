@@ -17,7 +17,17 @@ public partial class PlanningView : System.Windows.Controls.UserControl
         _planning = App.Services.GetRequiredService<IPlanningService>();
         _weekStart = StartOfWeek(DateTime.Today);
         Loaded += async (s, e) => await LoadWeekAsync();
+    
+        AppEvents.DataChanged += OnDataChanged;
+        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
     }
+
+    private async void OnDataChanged()
+    {
+        if (!IsLoaded) return;
+        await LoadWeekAsync();
+    }
+
 
     private static DateTime StartOfWeek(DateTime day)
     {

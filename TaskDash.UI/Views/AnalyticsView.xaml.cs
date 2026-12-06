@@ -23,6 +23,14 @@ public partial class AnalyticsView : System.Windows.Controls.UserControl
         InitializeComponent();
         _analytics = App.Services.GetRequiredService<IAnalyticsService>();
         Loaded += async (s, e) => await LoadAsync();
+        AppEvents.DataChanged += OnDataChanged;
+        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+    }
+
+    private async void OnDataChanged()
+    {
+        if (!IsLoaded) return;
+        await LoadAsync();
     }
 
     private async void Range_Click(object sender, RoutedEventArgs e)

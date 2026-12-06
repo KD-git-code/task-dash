@@ -8,17 +8,24 @@ using TaskDash.UI.Windows;
 
 namespace TaskDash.UI.Views;
 
-public partial class TasksView : System.Windows.Controls.UserControl
+public partial class TasksView : UserControl
 {
     private readonly ITaskService _taskService;
-    private List<TaskRow> _all = new();
     private System.Windows.Threading.DispatcherTimer? _searchTimer;
 
     public TasksView()
     {
         InitializeComponent();
         _taskService = App.Services.GetRequiredService<ITaskService>();
-        Loaded += async (s, e) => await RefreshAsync();
+        Loaded += async (_, _) => await RefreshAsync();
+        AppEvents.DataChanged += OnDataChanged;
+        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+    }
+
+    private async void OnDataChanged()
+    {
+        if (!IsLoaded) return;
+        await RefreshAsync();
     }
 
     public void FocusSearchBox()
@@ -31,14 +38,10 @@ public partial class TasksView : System.Windows.Controls.UserControl
         }
 
         if (IsLoaded)
-        {
             Dispatcher.BeginInvoke(Focus, System.Windows.Threading.DispatcherPriority.Loaded);
-        }
         else
-        {
             Loaded += (_, _) =>
                 Dispatcher.BeginInvoke(Focus, System.Windows.Threading.DispatcherPriority.Loaded);
-        }
     }
 
     private async Task RefreshAsync()
@@ -46,17 +49,48 @@ public partial class TasksView : System.Windows.Controls.UserControl
         var cats = (await _taskService.GetCategoriesAsync()).ToList();
         var catItems = new List<Category> { new Category { Id = Guid.Empty, Name = "All categories" } };
         catItems.AddRange(cats);
+        var prevCat = FilterCategory.SelectedValue;
         FilterCategory.ItemsSource = catItems;
-        if (FilterCategory.SelectedIndex < 0)
+        if (prevCat is Guid g && catItems.Any(c => c.Id == g))
+            FilterCategory.SelectedValue = g;
+        else
             FilterCategory.SelectedIndex = 0;
 
-        var active = (await _taskService.GetActiveTasksAsync()).ToList();
-        var archived = ShowArchived.IsChecked == true
-            ? (await _taskService.GetArchivedTasksAsync()).ToList()
-            : new List<TaskItem>();
+        await ApplyServerFilterAsync();
+    }
 
-        _all = active.Concat(archived).Select(ToRow).ToList();
-        ApplyFilter();
+    private TaskFilter BuildFilter()
+    {
+        var filter = new TaskFilter
+        {
+            SearchText = string.IsNullOrWhiteSpace(SearchBox.Text) ? null : SearchBox.Text.Trim(),
+            Tag = string.IsNullOrWhiteSpace(FilterTag.Text) ? null : FilterTag.Text.Trim(),
+            IsArchived = ShowArchived.IsChecked == true ? true : false,
+            IsOverdue = FilterOverdue.IsChecked == true ? true : null
+        };
+
+        if (FilterCategory.SelectedValue is Guid catId && catId != Guid.Empty)
+            filter.CategoryId = catId;
+
+        if (FilterPriority.SelectedIndex > 0)
+            filter.Priority = (Priority)(FilterPriority.SelectedIndex - 1);
+
+        switch (FilterType.SelectedIndex)
+        {
+            case 1: filter.Type = TaskType.OneTime; break;
+            case 2: filter.Type = TaskType.Daily; break;
+            case 3: filter.Type = TaskType.CustomRecurring; break;
+            case 4: filter.IsRecurring = true; break;
+        }
+
+        return filter;
+    }
+
+    private async Task ApplyServerFilterAsync()
+    {
+        var filter = BuildFilter();
+        var tasks = (await _taskService.FilterTasksAsync(filter)).ToList();
+        TaskList.ItemsSource = tasks.Select(ToRow).ToList();
     }
 
     private static TaskRow ToRow(TaskItem t) => new()
@@ -79,69 +113,38 @@ public partial class TasksView : System.Windows.Controls.UserControl
         Raw = t
     };
 
-    private void ApplyFilter()
-    {
-        IEnumerable<TaskRow> q = _all;
-
-        var search = SearchBox.Text?.Trim() ?? "";
-        if (!string.IsNullOrEmpty(search))
-        {
-            var s = search.ToLowerInvariant();
-            q = q.Where(r =>
-                r.Title.ToLowerInvariant().Contains(s) ||
-                r.CategoryName.ToLowerInvariant().Contains(s) ||
-                (r.Raw.Notes?.ToLowerInvariant().Contains(s) ?? false));
-        }
-
-        if (FilterType.SelectedIndex > 0)
-        {
-            var type = FilterType.SelectedIndex switch
-            {
-                1 => TaskType.OneTime,
-                2 => TaskType.Daily,
-                3 => TaskType.CustomRecurring,
-                _ => (TaskType?)null
-            };
-            if (type.HasValue)
-                q = q.Where(r => r.Raw.Type == type.Value);
-        }
-
-        if (FilterCategory.SelectedItem is Category cat && cat.Id != Guid.Empty)
-            q = q.Where(r => r.Raw.CategoryId == cat.Id);
-
-        if (ShowArchived.IsChecked != true)
-            q = q.Where(r => !r.Raw.IsArchived);
-
-        TaskList.ItemsSource = q.ToList();
-    }
-
-    private async void Filter_Changed(object sender, RoutedEventArgs e)
-    {
-        // Archived toggle needs a reload from DB
-        if (sender == ShowArchived)
-            await RefreshAsync();
-        else if (_all.Count > 0)
-            ApplyFilter();
-    }
-
-    private void Filter_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_all.Count > 0) ApplyFilter();
-    }
-
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         _searchTimer?.Stop();
         _searchTimer = new System.Windows.Threading.DispatcherTimer
         {
-            Interval = TimeSpan.FromMilliseconds(200)
+            Interval = TimeSpan.FromMilliseconds(280)
         };
-        _searchTimer.Tick += (s, args) =>
+        _searchTimer.Tick += async (_, _) =>
         {
             _searchTimer.Stop();
-            ApplyFilter();
+            await ApplyServerFilterAsync();
         };
         _searchTimer.Start();
+    }
+
+    private async void Filter_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        await ApplyServerFilterAsync();
+    }
+
+    private async void ClearFilters_Click(object sender, RoutedEventArgs e)
+    {
+        SearchBox.Text = "";
+        FilterTag.Text = "";
+        FilterPriority.SelectedIndex = 0;
+        FilterType.SelectedIndex = 0;
+        ShowArchived.IsChecked = false;
+        FilterOverdue.IsChecked = false;
+        if (FilterCategory.Items.Count > 0)
+            FilterCategory.SelectedIndex = 0;
+        await ApplyServerFilterAsync();
     }
 
     private async void Add_Click(object sender, RoutedEventArgs e)
@@ -171,6 +174,7 @@ public partial class TasksView : System.Windows.Controls.UserControl
                     "Archive", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
                 return;
             await _taskService.ArchiveTaskAsync(id);
+            AppEvents.RaiseDataChanged();
             await RefreshAsync();
         }
     }
@@ -180,20 +184,50 @@ public partial class TasksView : System.Windows.Controls.UserControl
         if (sender is Button { Tag: Guid id })
         {
             await _taskService.RestoreTaskAsync(id);
+            AppEvents.RaiseDataChanged();
             await RefreshAsync();
         }
     }
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Guid id })
+        if (sender is not Button { Tag: Guid id }) return;
+
+        var task = await _taskService.GetTaskByIdAsync(id);
+        if (task == null) return;
+
+        var isRecurring = task.Type is TaskType.Daily or TaskType.CustomRecurring;
+        if (isRecurring)
+        {
+            var dlg = new RecurrenceScopeDialog(
+                "This is a recurring task. What should be deleted?",
+                isDelete: true) { Owner = Window.GetWindow(this) };
+            if (dlg.ShowDialog() != true) return;
+
+            // For list-level delete we don't have a specific instance;
+            // ThisOccurrenceOnly is less meaningful — map to entire for safety if no instance.
+            var scope = dlg.SelectedScope;
+            if (scope == RecurrenceEditScope.ThisOccurrenceOnly)
+                scope = RecurrenceEditScope.EntireSeries;
+
+            var hard = scope == RecurrenceEditScope.EntireSeries &&
+                       MessageBox.Show(
+                           "Permanently delete the entire series and its instances?\nChoose No to archive instead.",
+                           "Delete series", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+
+            await _taskService.DeleteRecurringAsync(id, null, scope, hardDelete: hard);
+            AppEvents.RaiseDataChanged();
+        }
+        else
         {
             if (MessageBox.Show("Permanently delete this task and its instances?\nThis cannot be undone.",
                     "Delete", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
                 return;
             await _taskService.DeleteTaskAsync(id);
-            await RefreshAsync();
+            AppEvents.RaiseDataChanged();
         }
+
+        await RefreshAsync();
     }
 
     private async void TaskList_DoubleClick(object sender, MouseButtonEventArgs e)
