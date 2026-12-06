@@ -5,37 +5,74 @@
         <StackPanel MaxWidth="560">
             <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,20"/>
 
-            <!-- Data location -->
+            <!-- Notifications -->
+            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="NOTIFICATIONS" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <CheckBox Content="Enable toast notifications" IsChecked="{Binding NotificationsEnabled}" Margin="0,0,0,8"/>
+                    <CheckBox Content="Quiet hours" IsChecked="{Binding QuietHoursEnabled}" Margin="0,0,0,8"/>
+                    <StackPanel Orientation="Horizontal" Margin="20,0,0,0">
+                        <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                        <TextBox Width="60" Text="{Binding QuietStartText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="to" VerticalAlignment="Center" Margin="8,0,6,0"/>
+                        <TextBox Width="60" Text="{Binding QuietEndText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="(HH:mm, may span midnight)" FontSize="11" Foreground="#888" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Auto backup -->
+            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="AUTOMATIC BACKUPS" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <CheckBox Content="Enable automatic JSON backups" IsChecked="{Binding AutoBackupEnabled}" Margin="0,0,0,8"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Text="Keep latest" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBox Width="40" Text="{Binding AutoBackupRetainCount, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="snapshots" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                    </StackPanel>
+                    <TextBlock>
+                        <Run Text="Last automatic backup: "/>
+                        <Run Text="{Binding LastBackupText}"/>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+
+            <!-- Data -->
             <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="DATA" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
                     <TextBlock Text="Database location" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="DbPathText" TextWrapping="Wrap" Foreground="#444" Margin="0,0,0,8"/>
-                    <Button Content="Open data folder" HorizontalAlignment="Left" Padding="12,6" Click="OpenFolder_Click"/>
+                    <TextBlock Text="{Binding DatabasePath}" TextWrapping="Wrap" Foreground="#444" Margin="0,0,0,8"/>
+                    <Button Content="Open data folder" HorizontalAlignment="Left" Padding="12,6"
+                            Command="{Binding OpenDataFolderCommand}" Margin="0,0,0,12"/>
                 </StackPanel>
             </Border>
 
-            <!-- Export -->
+            <!-- Export / Import -->
             <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
                 <StackPanel>
-                    <TextBlock Text="EXPORT" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
-                    <TextBlock Text="Exports are saved under Documents\\TaskDash by default." Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Export JSON" Padding="12,6" Margin="0,0,8,0" Click="ExportJson_Click"/>
-                        <Button Content="Export CSV" Padding="12,6" Margin="0,0,8,0" Click="ExportCsv_Click"/>
-                        <Button Content="Backup database" Padding="12,6" Click="Backup_Click"/>
-                    </StackPanel>
-                    <TextBlock x:Name="ExportStatus" Margin="0,10,0,0" Foreground="#0078D4" TextWrapping="Wrap"/>
+                    <TextBlock Text="EXPORT / IMPORT" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="JSON backups can be imported later. Automatic backups keep only the latest N files."
+                               Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                    <WrapPanel>
+                        <Button Content="Export JSON" Padding="12,6" Margin="0,0,8,8" Command="{Binding ExportJsonCommand}"/>
+                        <Button Content="Export CSV" Padding="12,6" Margin="0,0,8,8" Command="{Binding ExportCsvCommand}"/>
+                        <Button Content="Backup now (JSON)" Padding="12,6" Margin="0,0,8,8" Command="{Binding BackupNowCommand}"/>
+                        <Button Content="Import JSON…" Padding="12,6" Margin="0,0,8,8" Command="{Binding ImportJsonCommand}"/>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding StatusMessage}" Margin="0,6,0,0" Foreground="#0078D4" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
-            <!-- About -->
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16">
+            <Button Content="Save settings" Padding="16,8" HorizontalAlignment="Left"
+                    Background="#0078D4" Foreground="White" Command="{Binding SaveSettingsCommand}"/>
+
+            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,14,0,0">
                 <StackPanel>
                     <TextBlock Text="ABOUT" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
                     <TextBlock Text="TaskDash" FontWeight="SemiBold"/>
-                    <TextBlock Text="Local-first personal task &amp; productivity dashboard." Foreground="#555" Margin="0,4,0,0"/>
-                    <TextBlock Text="No accounts · No cloud · Offline by design" Foreground="#888" Margin="0,8,0,0"/>
+                    <TextBlock Text="Local-first personal task dashboard" Foreground="#666"/>
                 </StackPanel>
             </Border>
         </StackPanel>

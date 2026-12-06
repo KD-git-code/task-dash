@@ -20,6 +20,8 @@ public interface ITaskService
     Task CompleteInstanceAsync(Guid instanceId);
     Task UncompleteInstanceAsync(Guid instanceId);
     Task SkipInstanceAsync(Guid instanceId);
+    Task SetActualMinutesAsync(Guid instanceId, int? minutes);
+    Task RefreshOverdueStatusesAsync();
 
     Task EnsureInstancesAroundTodayAsync(int daysBack = 14, int daysForward = 30);
     Task<IEnumerable<Category>> GetCategoriesAsync();

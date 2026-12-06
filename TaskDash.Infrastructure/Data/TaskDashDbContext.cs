@@ -15,6 +15,7 @@ public class TaskDashDbContext : DbContext
     public DbSet<RecurrenceRule> RecurrenceRules => Set<RecurrenceRule>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
     public DbSet<TaskDependency> TaskDependencies => Set<TaskDependency>();
+    public DbSet<AppSettings> AppSettings => Set<AppSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -78,6 +79,22 @@ public class TaskDashDbContext : DbContext
                 .HasForeignKey(x => x.PrerequisiteTaskId)
                 .OnDelete(DeleteBehavior.Restrict); // don't cascade-delete the prerequisite
             e.HasIndex(x => new { x.DependentTaskId, x.PrerequisiteTaskId }).IsUnique();
+        });
+
+        modelBuilder.Entity<AppSettings>(e =>
+        {
+            e.HasKey(x => x.Id);
+        });
+
+        modelBuilder.Entity<AppSettings>().HasData(new AppSettings
+        {
+            Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            NotificationsEnabled = true,
+            QuietHoursEnabled = false,
+            QuietHoursStartMinutes = 22 * 60,
+            QuietHoursEndMinutes = 7 * 60,
+            AutoBackupEnabled = true,
+            AutoBackupRetainCount = 3
         });
 
         // Seed default categories

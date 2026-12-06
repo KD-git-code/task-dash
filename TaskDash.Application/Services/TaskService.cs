@@ -223,10 +223,20 @@ public class TaskService : ITaskService
 
     public async Task CompleteInstanceAsync(Guid instanceId)
     {
-        var instance = await _db.TaskInstances.FindAsync(instanceId);
+        var instance = await _db.TaskInstances
+            .Include(i => i.Task)
+            .FirstOrDefaultAsync(i => i.Id == instanceId);
         if (instance == null) return;
-        instance.Status = CompletionStatus.Completed;
-        instance.CompletedAt = DateTime.Now;
+
+        var now = DateTime.Now;
+        instance.CompletedAt = now;
+
+        // Completed late if scheduled day is in the past, or deadline time has passed on a one-time task
+        var late = instance.ScheduledDate.Date < now.Date;
+        if (!late && instance.Task?.Deadline is DateTime dl && dl.Date == instance.ScheduledDate.Date && now > dl)
+            late = true;
+
+        instance.Status = late ? CompletionStatus.CompletedLate : CompletionStatus.Completed;
         await _db.SaveChangesAsync();
     }
 
@@ -234,9 +244,7 @@ public class TaskService : ITaskService
     {
         var instance = await _db.TaskInstances.FindAsync(instanceId);
         if (instance == null) return;
-        instance.Status = instance.ScheduledDate.Date < DateTime.Today
-            ? CompletionStatus.Overdue
-            : CompletionStatus.Pending;
+        instance.Status = ResolveOpenStatus(instance.ScheduledDate, instance.TaskId);
         instance.CompletedAt = null;
         await _db.SaveChangesAsync();
     }
@@ -247,6 +255,14 @@ public class TaskService : ITaskService
         if (instance == null) return;
         instance.Status = CompletionStatus.Skipped;
         instance.CompletedAt = null;
+        await _db.SaveChangesAsync();
+    }
+
+    public async Task SetActualMinutesAsync(Guid instanceId, int? minutes)
+    {
+        var instance = await _db.TaskInstances.FindAsync(instanceId);
+        if (instance == null) return;
+        instance.ActualMinutes = minutes is < 0 ? null : minutes;
         await _db.SaveChangesAsync();
     }
 
@@ -261,20 +277,61 @@ public class TaskService : ITaskService
         var to = DateTime.Today.AddDays(daysForward);
 
         foreach (var task in tasks)
-        {
             await _recurrence.GenerateInstancesAsync(task, from, to);
-        }
 
-        // Mark past pending as overdue
-        var overdue = await _db.TaskInstances
-            .Where(i => i.ScheduledDate.Date < DateTime.Today && i.Status == CompletionStatus.Pending)
+        await RefreshOverdueStatusesAsync();
+    }
+
+    /// <summary>
+    /// Pending instances whose scheduled date is before today become Overdue.
+    /// Future instances are never overdue. Completed/Skipped/CompletedLate are left alone.
+    /// Today stays Pending until end of day (or deadline time for timed one-time tasks).
+    /// </summary>
+    public async Task RefreshOverdueStatusesAsync()
+    {
+        var now = DateTime.Now;
+        var today = now.Date;
+
+        var open = await _db.TaskInstances
+            .Include(i => i.Task)
+            .Where(i => i.Status == CompletionStatus.Pending || i.Status == CompletionStatus.Overdue)
+            .Where(i => !i.Task.IsArchived)
             .ToListAsync();
 
-        foreach (var i in overdue)
-            i.Status = CompletionStatus.Overdue;
+        var changed = false;
+        foreach (var i in open)
+        {
+            var next = ResolveOpenStatus(i.ScheduledDate, i.Task, now);
+            if (i.Status != next)
+            {
+                i.Status = next;
+                changed = true;
+            }
+        }
 
-        if (overdue.Count > 0)
+        if (changed)
             await _db.SaveChangesAsync();
+    }
+
+    private static CompletionStatus ResolveOpenStatus(DateTime scheduledDate, Guid unusedTaskId)
+        => scheduledDate.Date < DateTime.Today ? CompletionStatus.Overdue : CompletionStatus.Pending;
+
+    private static CompletionStatus ResolveOpenStatus(DateTime scheduledDate, TaskItem? task, DateTime now)
+    {
+        var day = scheduledDate.Date;
+        // Future calendar days are never overdue
+        if (day > now.Date)
+            return CompletionStatus.Pending;
+
+        // Past calendar days are overdue
+        if (day < now.Date)
+            return CompletionStatus.Overdue;
+
+        // Today: overdue only if there is a concrete deadline time that has passed
+        if (task?.Deadline is DateTime dl && dl.Date == day && now > dl)
+            return CompletionStatus.Overdue;
+
+        return CompletionStatus.Pending;
     }
 
     public async Task<IEnumerable<Category>> GetCategoriesAsync()

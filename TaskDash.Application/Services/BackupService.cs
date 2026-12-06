@@ -1,0 +1,375 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
+using TaskDash.Application.Interfaces;
+using TaskDash.Domain.Entities;
+using TaskDash.Infrastructure.Data;
+
+namespace TaskDash.Application.Services;
+
+public class BackupService : IBackupService
+{
+    private readonly TaskDashDbContext _db;
+    private readonly ISettingsService _settings;
+
+    private static readonly JsonSerializerOptions JsonOpts = new()
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
+    };
+
+    public BackupService(TaskDashDbContext db, ISettingsService settings)
+    {
+        _db = db;
+        _settings = settings;
+    }
+
+    public string GetBackupFolder()
+    {
+        var folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "TaskDash", "Backups");
+        Directory.CreateDirectory(folder);
+        return folder;
+    }
+
+    public async Task<string> CreateJsonBackupAsync(string? targetFolder = null, bool isAutomatic = false)
+    {
+        var folder = targetFolder ?? GetBackupFolder();
+        Directory.CreateDirectory(folder);
+
+        var prefix = isAutomatic ? "auto" : "manual";
+        var path = Path.Combine(folder, $"taskdash-{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+
+        var categories = await _db.Categories.AsNoTracking().ToListAsync();
+        var tags = await _db.Tags.AsNoTracking().ToListAsync();
+        var tasks = await _db.Tasks
+            .Include(t => t.Category)
+            .Include(t => t.Recurrence)
+            .Include(t => t.Instances)
+            .Include(t => t.TaskTags).ThenInclude(tt => tt.Tag)
+            .Include(t => t.Reminders)
+            .AsNoTracking()
+            .ToListAsync();
+
+        var payload = new BackupPayload
+        {
+            ExportedAt = DateTime.Now,
+            FormatVersion = 2,
+            Categories = categories.Select(c => new CategoryDto
+            {
+                Id = c.Id, Name = c.Name, Color = c.Color, SortOrder = c.SortOrder
+            }).ToList(),
+            Tags = tags.Select(t => new TagDto { Id = t.Id, Name = t.Name }).ToList(),
+            Tasks = tasks.Select(t => new TaskDto
+            {
+                Id = t.Id,
+                Title = t.Title,
+                Description = t.Description,
+                Type = t.Type.ToString(),
+                CategoryId = t.CategoryId,
+                CategoryName = t.Category?.Name,
+                Priority = t.Priority.ToString(),
+                CreatedAt = t.CreatedAt,
+                StartDate = t.StartDate,
+                Deadline = t.Deadline,
+                Notes = t.Notes,
+                IsArchived = t.IsArchived,
+                EstimatedMinutes = t.EstimatedMinutes,
+                Tags = t.TaskTags.Select(tt => tt.Tag.Name).ToList(),
+                Recurrence = t.Recurrence == null ? null : new RecurrenceDto
+                {
+                    Type = t.Recurrence.Type.ToString(),
+                    Interval = t.Recurrence.Interval,
+                    DaysOfWeek = t.Recurrence.DaysOfWeek,
+                    DayOfMonth = t.Recurrence.DayOfMonth,
+                    MonthlyMode = t.Recurrence.MonthlyMode.ToString(),
+                    Weekday = t.Recurrence.Weekday,
+                    EndDate = t.Recurrence.EndDate,
+                    MaxOccurrences = t.Recurrence.MaxOccurrences
+                },
+                Reminders = t.Reminders.Select(r => new ReminderDto
+                {
+                    OffsetBeforeDeadline = r.OffsetBeforeDeadline,
+                    IsEnabled = r.IsEnabled
+                }).ToList(),
+                Instances = t.Instances.Select(i => new InstanceDto
+                {
+                    Id = i.Id,
+                    ScheduledDate = i.ScheduledDate,
+                    Status = i.Status.ToString(),
+                    CompletedAt = i.CompletedAt,
+                    Notes = i.Notes,
+                    ActualMinutes = i.ActualMinutes
+                }).OrderBy(i => i.ScheduledDate).ToList()
+            }).ToList()
+        };
+
+        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(payload, JsonOpts));
+
+        if (isAutomatic)
+        {
+            var s = await _settings.GetAsync();
+            s.LastAutoBackupAt = DateTime.Now;
+            await _settings.SaveAsync(s);
+            PruneAutomaticBackups(s.AutoBackupRetainCount);
+        }
+
+        return path;
+    }
+
+    public async Task<string?> RunAutoBackupIfDueAsync(TimeSpan? minInterval = null)
+    {
+        var s = await _settings.GetAsync();
+        if (!s.AutoBackupEnabled) return null;
+
+        var interval = minInterval ?? TimeSpan.FromHours(24);
+        if (s.LastAutoBackupAt.HasValue && DateTime.Now - s.LastAutoBackupAt.Value < interval)
+            return null;
+
+        return await CreateJsonBackupAsync(isAutomatic: true);
+    }
+
+    public void PruneAutomaticBackups(int retainCount = 3)
+    {
+        retainCount = Math.Clamp(retainCount, 1, 20);
+        var folder = GetBackupFolder();
+        if (!Directory.Exists(folder)) return;
+
+        var autos = Directory.GetFiles(folder, "taskdash-auto-*.json")
+            .Select(f => new FileInfo(f))
+            .OrderByDescending(f => f.CreationTimeUtc)
+            .ToList();
+
+        foreach (var old in autos.Skip(retainCount))
+        {
+            try { old.Delete(); } catch { /* ignore locked files */ }
+        }
+    }
+
+    public IReadOnlyList<string> ListAutomaticBackups()
+    {
+        var folder = GetBackupFolder();
+        if (!Directory.Exists(folder)) return Array.Empty<string>();
+        return Directory.GetFiles(folder, "taskdash-auto-*.json")
+            .OrderByDescending(f => f)
+            .ToList();
+    }
+
+    public async Task<ImportResult> ImportJsonAsync(string filePath, bool merge = true)
+    {
+        if (!File.Exists(filePath))
+            throw new FileNotFoundException("Backup file not found.", filePath);
+
+        var json = await File.ReadAllTextAsync(filePath);
+        var payload = JsonSerializer.Deserialize<BackupPayload>(json, JsonOpts)
+                      ?? throw new InvalidOperationException("Could not parse backup JSON.");
+
+        var result = new ImportResult();
+
+        // Categories by name
+        var existingCats = await _db.Categories.ToListAsync();
+        var catByName = existingCats.ToDictionary(c => c.Name, c => c, StringComparer.OrdinalIgnoreCase);
+
+        foreach (var c in payload.Categories ?? new())
+        {
+            if (string.IsNullOrWhiteSpace(c.Name)) continue;
+            if (catByName.ContainsKey(c.Name)) continue;
+            var entity = new Category
+            {
+                Id = c.Id == Guid.Empty ? Guid.NewGuid() : c.Id,
+                Name = c.Name,
+                Color = c.Color,
+                SortOrder = c.SortOrder
+            };
+            // Avoid PK clash
+            if (await _db.Categories.AnyAsync(x => x.Id == entity.Id))
+                entity.Id = Guid.NewGuid();
+            _db.Categories.Add(entity);
+            catByName[c.Name] = entity;
+            result.CategoriesImported++;
+        }
+        await _db.SaveChangesAsync();
+
+        // Tags
+        var existingTags = await _db.Tags.ToListAsync();
+        var tagByName = existingTags.ToDictionary(t => t.Name, t => t, StringComparer.OrdinalIgnoreCase);
+        foreach (var t in payload.Tags ?? new())
+        {
+            if (string.IsNullOrWhiteSpace(t.Name) || tagByName.ContainsKey(t.Name)) continue;
+            var entity = new Tag { Id = Guid.NewGuid(), Name = t.Name };
+            _db.Tags.Add(entity);
+            tagByName[t.Name] = entity;
+        }
+        await _db.SaveChangesAsync();
+
+        foreach (var td in payload.Tasks ?? new())
+        {
+            if (string.IsNullOrWhiteSpace(td.Title)) continue;
+
+            TaskItem? task = null;
+            if (merge && td.Id != Guid.Empty)
+                task = await _db.Tasks.Include(t => t.Recurrence).Include(t => t.Instances)
+                    .FirstOrDefaultAsync(t => t.Id == td.Id);
+
+            var isNew = task == null;
+            if (isNew)
+            {
+                task = new TaskItem { Id = td.Id == Guid.Empty ? Guid.NewGuid() : td.Id };
+                if (await _db.Tasks.AnyAsync(t => t.Id == task.Id))
+                    task.Id = Guid.NewGuid();
+                _db.Tasks.Add(task);
+                result.TasksImported++;
+            }
+
+            task!.Title = td.Title;
+            task.Description = td.Description;
+            task.Type = Enum.TryParse<TaskType>(td.Type, true, out var ty) ? ty : TaskType.OneTime;
+            task.Priority = Enum.TryParse<Priority>(td.Priority, true, out var pr) ? pr : Priority.Normal;
+            task.CreatedAt = td.CreatedAt == default ? DateTime.Now : td.CreatedAt;
+            task.StartDate = td.StartDate;
+            task.Deadline = td.Deadline;
+            task.Notes = td.Notes;
+            task.IsArchived = td.IsArchived;
+            task.EstimatedMinutes = td.EstimatedMinutes;
+
+            if (td.CategoryId.HasValue && await _db.Categories.AnyAsync(c => c.Id == td.CategoryId))
+                task.CategoryId = td.CategoryId;
+            else if (!string.IsNullOrWhiteSpace(td.CategoryName) && catByName.TryGetValue(td.CategoryName, out var cat))
+                task.CategoryId = cat.Id;
+
+            if (td.Recurrence != null && task.Type == TaskType.CustomRecurring)
+            {
+                task.Recurrence ??= new RecurrenceRule { TaskId = task.Id };
+                task.Recurrence.Type = Enum.TryParse<RecurrenceType>(td.Recurrence.Type, true, out var rt) ? rt : RecurrenceType.Weekly;
+                task.Recurrence.Interval = Math.Max(1, td.Recurrence.Interval);
+                task.Recurrence.DaysOfWeek = td.Recurrence.DaysOfWeek;
+                task.Recurrence.DayOfMonth = td.Recurrence.DayOfMonth;
+                task.Recurrence.MonthlyMode = Enum.TryParse<MonthlyRecurrenceMode>(td.Recurrence.MonthlyMode, true, out var mm)
+                    ? mm : MonthlyRecurrenceMode.DayOfMonth;
+                task.Recurrence.Weekday = td.Recurrence.Weekday;
+                task.Recurrence.EndDate = td.Recurrence.EndDate;
+                task.Recurrence.MaxOccurrences = td.Recurrence.MaxOccurrences;
+            }
+
+            await _db.SaveChangesAsync();
+
+            // Tags
+            if (td.Tags != null)
+            {
+                var existingLinks = await _db.TaskTags.Where(tt => tt.TaskId == task.Id).ToListAsync();
+                _db.TaskTags.RemoveRange(existingLinks);
+                foreach (var name in td.Tags.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if (!tagByName.TryGetValue(name, out var tag))
+                    {
+                        tag = new Tag { Id = Guid.NewGuid(), Name = name };
+                        _db.Tags.Add(tag);
+                        tagByName[name] = tag;
+                        await _db.SaveChangesAsync();
+                    }
+                    _db.TaskTags.Add(new TaskTag { TaskId = task.Id, TagId = tag.Id });
+                }
+                await _db.SaveChangesAsync();
+            }
+
+            // Instances — merge by scheduled date
+            foreach (var idto in td.Instances ?? new())
+            {
+                var day = idto.ScheduledDate.Date;
+                var inst = await _db.TaskInstances
+                    .FirstOrDefaultAsync(i => i.TaskId == task.Id && i.ScheduledDate.Date == day);
+                if (inst == null)
+                {
+                    inst = new TaskInstance
+                    {
+                        Id = idto.Id == Guid.Empty ? Guid.NewGuid() : idto.Id,
+                        TaskId = task.Id,
+                        ScheduledDate = day
+                    };
+                    if (await _db.TaskInstances.AnyAsync(i => i.Id == inst.Id))
+                        inst.Id = Guid.NewGuid();
+                    _db.TaskInstances.Add(inst);
+                    result.InstancesImported++;
+                }
+                inst.Status = Enum.TryParse<CompletionStatus>(idto.Status, true, out var st)
+                    ? st : CompletionStatus.Pending;
+                inst.CompletedAt = idto.CompletedAt;
+                inst.Notes = idto.Notes;
+                inst.ActualMinutes = idto.ActualMinutes;
+            }
+            await _db.SaveChangesAsync();
+        }
+
+        result.Message = $"Imported {result.TasksImported} tasks, {result.InstancesImported} instances, {result.CategoriesImported} categories.";
+        return result;
+    }
+
+    // ---- DTOs ----
+    private class BackupPayload
+    {
+        public DateTime ExportedAt { get; set; }
+        public int FormatVersion { get; set; } = 2;
+        public List<CategoryDto>? Categories { get; set; }
+        public List<TagDto>? Tags { get; set; }
+        public List<TaskDto>? Tasks { get; set; }
+    }
+    private class CategoryDto
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = "";
+        public string? Color { get; set; }
+        public int SortOrder { get; set; }
+    }
+    private class TagDto
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = "";
+    }
+    private class TaskDto
+    {
+        public Guid Id { get; set; }
+        public string Title { get; set; } = "";
+        public string? Description { get; set; }
+        public string Type { get; set; } = "OneTime";
+        public Guid? CategoryId { get; set; }
+        public string? CategoryName { get; set; }
+        public string Priority { get; set; } = "Normal";
+        public DateTime CreatedAt { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? Deadline { get; set; }
+        public string? Notes { get; set; }
+        public bool IsArchived { get; set; }
+        public int? EstimatedMinutes { get; set; }
+        public List<string>? Tags { get; set; }
+        public RecurrenceDto? Recurrence { get; set; }
+        public List<ReminderDto>? Reminders { get; set; }
+        public List<InstanceDto>? Instances { get; set; }
+    }
+    private class RecurrenceDto
+    {
+        public string Type { get; set; } = "Daily";
+        public int Interval { get; set; } = 1;
+        public string? DaysOfWeek { get; set; }
+        public int? DayOfMonth { get; set; }
+        public string? MonthlyMode { get; set; }
+        public int? Weekday { get; set; }
+        public DateTime? EndDate { get; set; }
+        public int? MaxOccurrences { get; set; }
+    }
+    private class ReminderDto
+    {
+        public TimeSpan OffsetBeforeDeadline { get; set; }
+        public bool IsEnabled { get; set; } = true;
+    }
+    private class InstanceDto
+    {
+        public Guid Id { get; set; }
+        public DateTime ScheduledDate { get; set; }
+        public string Status { get; set; } = "Pending";
+        public DateTime? CompletedAt { get; set; }
+        public string? Notes { get; set; }
+        public int? ActualMinutes { get; set; }
+    }
+}

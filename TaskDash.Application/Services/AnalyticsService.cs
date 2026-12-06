@@ -28,12 +28,13 @@ public class AnalyticsService : IAnalyticsService
             .ToListAsync();
 
         var scheduled = instances.Count;
-        var completed = instances.Count(i => i.Status == CompletionStatus.Completed);
+        var completed = instances.Count(i => (i.Status == CompletionStatus.Completed || i.Status == CompletionStatus.CompletedLate));
 
         var overdue = await _db.TaskInstances
             .Include(i => i.Task)
             .CountAsync(i => i.ScheduledDate.Date < today
                              && i.Status != CompletionStatus.Completed
+                             && i.Status != CompletionStatus.CompletedLate
                              && i.Status != CompletionStatus.Skipped
                              && !i.Task.IsArchived);
 
@@ -48,7 +49,7 @@ public class AnalyticsService : IAnalyticsService
             OverdueCount = overdue,
             ActiveTaskDefinitions = activeDefs,
             ScheduledToday = todayInstances.Count,
-            CompletedToday = todayInstances.Count(i => i.Status == CompletionStatus.Completed)
+            CompletedToday = todayInstances.Count(i => (i.Status == CompletionStatus.Completed || i.Status == CompletionStatus.CompletedLate))
         };
     }
 
@@ -77,7 +78,7 @@ public class AnalyticsService : IAnalyticsService
             {
                 Date = d,
                 Scheduled = list.Count,
-                Completed = list.Count(i => i.Status == CompletionStatus.Completed)
+                Completed = list.Count(i => (i.Status == CompletionStatus.Completed || i.Status == CompletionStatus.CompletedLate))
             });
         }
         return result;
@@ -104,7 +105,7 @@ public class AnalyticsService : IAnalyticsService
                 {
                     var total = g.Count();
                     if (total == 0) return 0.0;
-                    return g.Count(i => i.Status == CompletionStatus.Completed) * 100.0 / total;
+                    return g.Count(i => (i.Status == CompletionStatus.Completed || i.Status == CompletionStatus.CompletedLate)) * 100.0 / total;
                 });
     }
 }

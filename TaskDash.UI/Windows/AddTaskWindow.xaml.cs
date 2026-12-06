@@ -65,6 +65,7 @@ public partial class AddTaskWindow : Window
         TagsBox.Text = await _taskService.GetTaskTagsTextAsync(_editing.Id);
         TitleBox.Text = _editing.Title;
         NotesBox.Text = _editing.Notes ?? "";
+        EstimatedMinutesBox.Text = _editing.EstimatedMinutes?.ToString() ?? "";
         PriorityBox.SelectedIndex = (int)_editing.Priority;
 
         if (_editing.CategoryId.HasValue)
@@ -282,7 +283,8 @@ public partial class AddTaskWindow : Window
             Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim(),
             Priority = (Priority)PriorityBox.SelectedIndex,
             CategoryId = CategoryBox.SelectedValue as Guid?,
-            Deadline = GetDeadline()
+            Deadline = GetDeadline(),
+            EstimatedMinutes = ParseEstimatedMinutes()
         };
         ApplyTypeAndRecurrence(task);
         return task;
@@ -295,7 +297,15 @@ public partial class AddTaskWindow : Window
         task.Priority = (Priority)PriorityBox.SelectedIndex;
         task.CategoryId = CategoryBox.SelectedValue as Guid?;
         task.Deadline = GetDeadline();
+        task.EstimatedMinutes = ParseEstimatedMinutes();
         ApplyTypeAndRecurrence(task);
+    }
+
+    private int? ParseEstimatedMinutes()
+    {
+        if (int.TryParse(EstimatedMinutesBox.Text?.Trim(), out var m) && m > 0)
+            return m;
+        return null;
     }
 
     private void ApplyReminder(TaskItem task)

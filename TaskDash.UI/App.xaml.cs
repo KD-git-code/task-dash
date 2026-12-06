@@ -36,11 +36,26 @@ public partial class App : System.Windows.Application
         services.AddScoped<IExportService, ExportService>();
         services.AddScoped<IReminderMonitor, ReminderMonitor>();
         services.AddScoped<IPlanningService, PlanningService>();
+        services.AddScoped<ISettingsService, SettingsService>();
+        services.AddScoped<IBackupService, BackupService>();
 
         Services = services.BuildServiceProvider();
 
         // Native toast activation (Complete / Snooze / Open) even when app is in background
         WindowsToastService.EnsureActivationHandler();
+
+        // Automatic JSON backup (keeps latest N snapshots)
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await Task.Delay(5000);
+                using var scope = Services.CreateScope();
+                var backup = scope.ServiceProvider.GetRequiredService<IBackupService>();
+                await backup.RunAutoBackupIfDueAsync();
+            }
+            catch { }
+        });
 
         using (var scope = Services.CreateScope())
         {
@@ -81,13 +96,41 @@ CREATE UNIQUE INDEX IF NOT EXISTS IX_TaskDependencies_Dependent_Prerequisite
     ON TaskDependencies (DependentTaskId, PrerequisiteTaskId);");
         }
         catch { }
-    }
+    
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE Tasks ADD COLUMN EstimatedMinutes INTEGER NULL"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE TaskInstances ADD COLUMN ActualMinutes INTEGER NULL"); } catch { }
+        try
+        {
+            db.Database.ExecuteSqlRaw(@"
+CREATE TABLE IF NOT EXISTS AppSettings (
+    Id TEXT NOT NULL PRIMARY KEY,
+    NotificationsEnabled INTEGER NOT NULL DEFAULT 1,
+    QuietHoursEnabled INTEGER NOT NULL DEFAULT 0,
+    QuietHoursStartMinutes INTEGER NOT NULL DEFAULT 1320,
+    QuietHoursEndMinutes INTEGER NOT NULL DEFAULT 420,
+    AutoBackupEnabled INTEGER NOT NULL DEFAULT 1,
+    AutoBackupRetainCount INTEGER NOT NULL DEFAULT 3,
+    LastAutoBackupAt TEXT NULL
+);");
+        }
+        catch { }
+        try
+        {
+            db.Database.ExecuteSqlRaw(
+                "INSERT OR IGNORE INTO AppSettings (Id, NotificationsEnabled, QuietHoursEnabled, QuietHoursStartMinutes, QuietHoursEndMinutes, AutoBackupEnabled, AutoBackupRetainCount) VALUES ('00000000-0000-0000-0000-000000000001', 1, 0, 1320, 420, 1, 3)");
+        }
+        catch { }
 
+    }
     private async Task CheckRemindersAsync()
     {
         try
         {
             using var scope = Services.CreateScope();
+            var settings = scope.ServiceProvider.GetRequiredService<ISettingsService>();
+            if (await settings.AreNotificationsSuppressedAsync())
+                return;
+
             var monitor = scope.ServiceProvider.GetRequiredService<IReminderMonitor>();
             var due = await monitor.GetDueRemindersAsync();
 
