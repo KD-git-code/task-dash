@@ -8,7 +8,7 @@ using TaskDash.UI.Windows;
 
 namespace TaskDash.UI.Views;
 
-public partial class TodayView : UserControl
+public partial class TodayView : System.Windows.Controls.UserControl
 {
     private readonly ITaskService _taskService;
 

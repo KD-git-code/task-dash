@@ -4,17 +4,17 @@
 winexe
 C#
 .cs
-C:\Scripts\TaskDash\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows\
+C:\Scripts\TaskDashfff\task-dash\TaskDash.UI\obj\Debug\net8.0-windows\
 TaskDash.UI
 none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP
-C:\Scripts\TaskDash\TaskDash\TaskDash.UI\App.xaml
-81637339662
+C:\Scripts\TaskDashfff\task-dash\TaskDash.UI\App.xaml
+91624900041
 
-10-111663637
-231859781764
-MainWindow.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;
+121581851514
+2381391192800
+MainWindow.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\PlanningView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;
 
 False
 

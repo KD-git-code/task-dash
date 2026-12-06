@@ -9,7 +9,7 @@ using TaskDash.UI.Windows;
 
 namespace TaskDash.UI.Views;
 
-public partial class CalendarView : UserControl
+public partial class CalendarView : System.Windows.Controls.UserControl
 {
     private readonly IPlanningService _planning;
     private int _year;

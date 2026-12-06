@@ -74,6 +74,9 @@
                     <ComboBoxItem Content="1 day before"/>
                 </ComboBox>
 
+                <TextBlock Text="Tags (optional, comma-separated)" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBox x:Name="TagsBox" Height="30" Padding="6,4" Margin="0,0,0,14"/>
+
                 <TextBlock Text="Notes (optional)" FontWeight="SemiBold" Margin="0,0,0,4"/>
                 <TextBox x:Name="NotesBox" Height="56" Padding="6,4"
                          TextWrapping="Wrap" AcceptsReturn="True"

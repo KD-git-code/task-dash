@@ -8,7 +8,7 @@ using TaskDash.UI.Windows;
 
 namespace TaskDash.UI.Views;
 
-public partial class TasksView : UserControl
+public partial class TasksView : System.Windows.Controls.UserControl
 {
     private readonly ITaskService _taskService;
     private List<TaskRow> _all = new();

@@ -54,6 +54,8 @@ public partial class AddTaskWindow : Window
             return;
         }
 
+        TagsBox.Text = await _taskService.GetTaskTagsTextAsync(_editing.Id);
+
         TitleBox.Text = _editing.Title;
         NotesBox.Text = _editing.Notes ?? "";
         PriorityBox.SelectedIndex = (int)_editing.Priority;
@@ -155,12 +157,14 @@ public partial class AddTaskWindow : Window
                 var task = BuildNewTask(title);
                 ApplyReminder(task);
                 ResultTask = await _taskService.CreateTaskAsync(task);
+                await _taskService.SetTaskTagsAsync(ResultTask.Id, TagsBox.Text);
             }
             else
             {
                 ApplyToExisting(_editing, title);
                 ApplyReminder(_editing);
                 await _taskService.UpdateTaskAsync(_editing);
+                await _taskService.SetTaskTagsAsync(_editing.Id, TagsBox.Text);
                 await _taskService.EnsureInstancesAroundTodayAsync();
                 ResultTask = _editing;
             }

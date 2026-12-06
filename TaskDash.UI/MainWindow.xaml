@@ -5,7 +5,9 @@
         Height="700" Width="1100"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource BackgroundBrush}"
-        PreviewKeyDown="Window_PreviewKeyDown">
+        PreviewKeyDown="Window_PreviewKeyDown"
+        StateChanged="Window_StateChanged"
+        Closing="Window_Closing">
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="200"/>
@@ -17,6 +19,7 @@
                 <TextBlock Text="TaskDash" FontSize="22" FontWeight="Bold" Foreground="White" Margin="0,10,0,30"/>
                 <Button Content="Today" Click="NavToday_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
                 <Button Content="Tasks" Click="NavTasks_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
+                <Button Content="Planning" Click="NavPlanning_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
                 <Button Content="Calendar" Click="NavCalendar_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
                 <Button Content="Analytics" Click="NavAnalytics_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>
                 <Button Content="Settings" Click="NavSettings_Click" Margin="0,5" Height="36" Background="Transparent" Foreground="White" BorderThickness="0" HorizontalContentAlignment="Left" Padding="10,0"/>

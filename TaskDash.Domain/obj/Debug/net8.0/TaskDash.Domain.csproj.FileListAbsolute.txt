@@ -1,11 +1,23 @@
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.deps.json
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.dll
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.pdb
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.GeneratedMSBuildEditorConfig.editorconfig
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.AssemblyInfoInputs.cache
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.AssemblyInfo.cs
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.csproj.CoreCompileInputs.cache
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.dll
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\refint\TaskDash.Domain.dll
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.pdb
-C:\Scripts\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\ref\TaskDash.Domain.dll
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.deps.json
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.dll
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.pdb
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.GeneratedMSBuildEditorConfig.editorconfig
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.AssemblyInfoInputs.cache
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.AssemblyInfo.cs
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.csproj.CoreCompileInputs.cache
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.dll
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\refint\TaskDash.Domain.dll
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.pdb
+C:\Scripts\TaskDash New\TaskDash\TaskDash\TaskDash.Domain\obj\Debug\net8.0\ref\TaskDash.Domain.dll
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.GeneratedMSBuildEditorConfig.editorconfig
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.AssemblyInfoInputs.cache
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.AssemblyInfo.cs
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.csproj.CoreCompileInputs.cache
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.sourcelink.json
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.dll
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\refint\TaskDash.Domain.dll
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\TaskDash.Domain.pdb
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.deps.json
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.dll
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\bin\Debug\net8.0\TaskDash.Domain.pdb
+C:\Scripts\TaskDashfff\task-dash\TaskDash.Domain\obj\Debug\net8.0\ref\TaskDash.Domain.dll

@@ -7,7 +7,7 @@ using TaskDash.Application.Interfaces;
 
 namespace TaskDash.UI.Views;
 
-public partial class SettingsView : UserControl
+public partial class SettingsView : System.Windows.Controls.UserControl
 {
     private readonly IExportService _export;
 

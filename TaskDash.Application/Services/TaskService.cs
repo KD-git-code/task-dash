@@ -62,7 +62,57 @@ public class TaskService : ITaskService
 
     public async Task UpdateTaskAsync(TaskItem task)
     {
-        _db.Tasks.Update(task);
+        var existing = await _db.Tasks
+            .Include(t => t.Reminders)
+            .Include(t => t.Recurrence)
+            .FirstOrDefaultAsync(t => t.Id == task.Id);
+        if (existing == null) return;
+
+        existing.Title = task.Title;
+        existing.Description = task.Description;
+        existing.Type = task.Type;
+        existing.CategoryId = task.CategoryId;
+        existing.Priority = task.Priority;
+        existing.StartDate = task.StartDate;
+        existing.Deadline = task.Deadline;
+        existing.Notes = task.Notes;
+        existing.IsArchived = task.IsArchived;
+
+        // Replace reminders
+        if (existing.Reminders.Count > 0)
+            _db.Reminders.RemoveRange(existing.Reminders);
+        if (task.Reminders != null)
+        {
+            foreach (var r in task.Reminders)
+            {
+                r.TaskId = existing.Id;
+                existing.Reminders.Add(r);
+            }
+        }
+
+        // Recurrence
+        if (task.Type == TaskType.CustomRecurring && task.Recurrence != null)
+        {
+            if (existing.Recurrence == null)
+            {
+                task.Recurrence.TaskId = existing.Id;
+                existing.Recurrence = task.Recurrence;
+            }
+            else
+            {
+                existing.Recurrence.Type = task.Recurrence.Type;
+                existing.Recurrence.Interval = task.Recurrence.Interval;
+                existing.Recurrence.DaysOfWeek = task.Recurrence.DaysOfWeek;
+                existing.Recurrence.DayOfMonth = task.Recurrence.DayOfMonth;
+                existing.Recurrence.EndDate = task.Recurrence.EndDate;
+            }
+        }
+        else if (existing.Recurrence != null && task.Type != TaskType.CustomRecurring)
+        {
+            _db.RecurrenceRules.Remove(existing.Recurrence);
+            existing.Recurrence = null;
+        }
+
         await _db.SaveChangesAsync();
     }
 
@@ -226,12 +276,27 @@ public class TaskService : ITaskService
             tasks = tasks.Where(t => !t.IsArchived);
 
         return await tasks
+            .Include(t => t.TaskTags)
+                .ThenInclude(tt => tt.Tag)
             .Where(t =>
                 t.Title.ToLower().Contains(q) ||
                 (t.Description != null && t.Description.ToLower().Contains(q)) ||
                 (t.Notes != null && t.Notes.ToLower().Contains(q)) ||
-                (t.Category != null && t.Category.Name.ToLower().Contains(q)))
+                (t.Category != null && t.Category.Name.ToLower().Contains(q)) ||
+                t.TaskTags.Any(tt => tt.Tag.Name.ToLower().Contains(q)))
             .OrderBy(t => t.Title)
             .ToListAsync();
+    }
+
+    public async Task SetTaskTagsAsync(Guid taskId, string? tagsText)
+    {
+        var task = await _db.Tasks.FindAsync(taskId);
+        if (task == null) return;
+        await TagHelper.SetTagsAsync(_db, task, tagsText);
+    }
+
+    public async Task<string> GetTaskTagsTextAsync(Guid taskId)
+    {
+        return await TagHelper.GetTagsTextAsync(_db, taskId);
     }
 }

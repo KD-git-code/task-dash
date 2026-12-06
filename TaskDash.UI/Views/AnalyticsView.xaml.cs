@@ -10,7 +10,7 @@ using TaskDash.Application.Interfaces;
 
 namespace TaskDash.UI.Views;
 
-public partial class AnalyticsView : UserControl
+public partial class AnalyticsView : System.Windows.Controls.UserControl
 {
     private readonly IAnalyticsService _analytics;
     private int _days = 7;

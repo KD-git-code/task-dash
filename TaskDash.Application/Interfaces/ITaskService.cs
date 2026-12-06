@@ -25,4 +25,6 @@ public interface ITaskService
     Task<IEnumerable<Category>> GetCategoriesAsync();
 
     Task<IEnumerable<TaskItem>> SearchTasksAsync(string query, bool includeArchived = false);
+    Task SetTaskTagsAsync(Guid taskId, string? tagsText);
+    Task<string> GetTaskTagsTextAsync(Guid taskId);
 }
