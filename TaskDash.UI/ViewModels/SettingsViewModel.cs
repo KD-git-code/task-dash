@@ -1,0 +1,221 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.DependencyInjection;
+using TaskDash.Application.Interfaces;
+using TaskDash.Domain.Entities;
+using TaskDash.UI.Themes;
+
+namespace TaskDash.UI.ViewModels;
+
+public partial class ThemeOptionVm : ObservableObject
+{
+    public required string Id { get; init; }
+    public required string DisplayName { get; init; }
+    public required string Description { get; init; }
+    public required Color BaseColor { get; init; }
+    public required Color SecondaryColor { get; init; }
+    public required Color AccentColor { get; init; }
+
+    [ObservableProperty] private bool _isSelected;
+}
+
+public partial class SettingsViewModel : ViewModelBase
+{
+    private readonly ISettingsService _settingsService;
+    private readonly IExportService _exportService;
+    private readonly IBackupService _backupService;
+
+    [ObservableProperty] private string _databasePath = "";
+    [ObservableProperty] private string _statusMessage = "";
+    [ObservableProperty] private bool _notificationsEnabled = true;
+    [ObservableProperty] private bool _quietHoursEnabled;
+    [ObservableProperty] private string _quietStartText = "22:00";
+    [ObservableProperty] private string _quietEndText = "07:00";
+    [ObservableProperty] private bool _autoBackupEnabled = true;
+    [ObservableProperty] private int _autoBackupRetainCount = 3;
+    [ObservableProperty] private string _lastBackupText = "Never";
+    [ObservableProperty] private string _selectedThemeId = ThemeManager.DefaultThemeId;
+    [ObservableProperty] private bool _calendarExpandRecurring;
+
+    public ObservableCollection<ThemeOptionVm> Themes { get; } = new();
+
+    public SettingsViewModel()
+    {
+        _settingsService = App.Services.GetRequiredService<ISettingsService>();
+        _exportService = App.Services.GetRequiredService<IExportService>();
+        _backupService = App.Services.GetRequiredService<IBackupService>();
+
+        foreach (var def in ThemeManager.AllThemes)
+        {
+            Themes.Add(new ThemeOptionVm
+            {
+                Id = def.Id,
+                DisplayName = def.DisplayName,
+                Description = def.Description,
+                BaseColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(def.BaseHex)!,
+                SecondaryColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(def.SecondaryHex)!,
+                AccentColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(def.AccentHex)!,
+                IsSelected = def.Id == ThemeManager.CurrentId
+            });
+        }
+
+        _ = LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        DatabasePath = _exportService.GetDatabasePath();
+        var s = await _settingsService.GetAsync();
+        NotificationsEnabled = s.NotificationsEnabled;
+        QuietHoursEnabled = s.QuietHoursEnabled;
+        QuietStartText = MinutesToText(s.QuietHoursStartMinutes);
+        QuietEndText = MinutesToText(s.QuietHoursEndMinutes);
+        AutoBackupEnabled = s.AutoBackupEnabled;
+        AutoBackupRetainCount = s.AutoBackupRetainCount;
+        LastBackupText = s.LastAutoBackupAt?.ToString("g") ?? "Never";
+        SelectedThemeId = string.IsNullOrWhiteSpace(s.ThemeId)
+            ? ThemeManager.DefaultThemeId
+            : s.ThemeId;
+        CalendarExpandRecurring = s.CalendarExpandRecurring;
+
+        foreach (var t in Themes)
+            t.IsSelected = t.Id == SelectedThemeId;
+    }
+
+    public void SelectTheme(string themeId)
+    {
+        if (string.IsNullOrWhiteSpace(themeId)) return;
+        SelectedThemeId = themeId;
+        foreach (var t in Themes)
+            t.IsSelected = t.Id == themeId;
+
+        // Live apply
+        ThemeManager.SetTheme(themeId);
+        StatusMessage = $"Theme: {ThemeManager.GetDefinition(themeId)?.DisplayName}";
+
+        // Persist theme immediately so restart keeps the choice even if user
+        // does not click "Save settings". Other settings still require Save.
+        _ = PersistThemeAsync(themeId);
+    }
+
+    private async Task PersistThemeAsync(string themeId)
+    {
+        try
+        {
+            var s = await _settingsService.GetAsync();
+            if (string.Equals(s.ThemeId, themeId, StringComparison.OrdinalIgnoreCase))
+                return;
+            s.ThemeId = themeId;
+            await _settingsService.SaveAsync(s);
+        }
+        catch
+        {
+            // Non-fatal: theme is applied for this session either way
+        }
+    }
+
+    private static string MinutesToText(int minutes)
+    {
+        minutes = Math.Clamp(minutes, 0, 24 * 60 - 1);
+        return $"{minutes / 60:00}:{minutes % 60:00}";
+    }
+
+    private static int TextToMinutes(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return 0;
+        var parts = text.Trim().Split(':');
+        if (parts.Length < 2) return 0;
+        int.TryParse(parts[0], out var h);
+        int.TryParse(parts[1], out var m);
+        return Math.Clamp(h, 0, 23) * 60 + Math.Clamp(m, 0, 59);
+    }
+
+    [RelayCommand]
+    private async Task SaveSettingsAsync()
+    {
+        var s = await _settingsService.GetAsync();
+        s.NotificationsEnabled = NotificationsEnabled;
+        s.QuietHoursEnabled = QuietHoursEnabled;
+        s.QuietHoursStartMinutes = TextToMinutes(QuietStartText);
+        s.QuietHoursEndMinutes = TextToMinutes(QuietEndText);
+        s.AutoBackupEnabled = AutoBackupEnabled;
+        s.AutoBackupRetainCount = Math.Clamp(AutoBackupRetainCount, 1, 20);
+        s.ThemeId = SelectedThemeId;
+        s.CalendarExpandRecurring = CalendarExpandRecurring;
+        await _settingsService.SaveAsync(s);
+        StatusMessage = "Settings saved.";
+        AppEvents.RaiseDataChanged();
+    }
+
+    [RelayCommand]
+    private async Task ExportJsonAsync()
+    {
+        try
+        {
+            StatusMessage = "Exporting JSON…";
+            var path = await _exportService.ExportJsonAsync();
+            StatusMessage = $"Saved: {path}";
+        }
+        catch (Exception ex) { StatusMessage = "Export failed: " + ex.Message; }
+    }
+
+    [RelayCommand]
+    private async Task ExportCsvAsync()
+    {
+        try
+        {
+            StatusMessage = "Exporting CSV…";
+            var path = await _exportService.ExportCsvAsync();
+            StatusMessage = $"Saved: {path}";
+        }
+        catch (Exception ex) { StatusMessage = "Export failed: " + ex.Message; }
+    }
+
+    [RelayCommand]
+    private async Task BackupNowAsync()
+    {
+        try
+        {
+            StatusMessage = "Creating JSON backup…";
+            var path = await _backupService.CreateJsonBackupAsync(isAutomatic: false);
+            StatusMessage = $"Backup saved: {path}";
+        }
+        catch (Exception ex) { StatusMessage = "Backup failed: " + ex.Message; }
+    }
+
+    [RelayCommand]
+    private async Task ImportJsonAsync()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "TaskDash JSON (*.json)|*.json|All files (*.*)|*.*",
+            Title = "Import TaskDash backup"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            StatusMessage = "Importing…";
+            var result = await _backupService.ImportJsonAsync(dlg.FileName, merge: true);
+            StatusMessage = result.Message;
+            AppEvents.RaiseDataChanged();
+        }
+        catch (Exception ex) { StatusMessage = "Import failed: " + ex.Message; }
+    }
+
+    [RelayCommand]
+    private void OpenDataFolder()
+    {
+        var path = Path.GetDirectoryName(DatabasePath);
+        if (path != null && Directory.Exists(path))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true
+            });
+    }
+}

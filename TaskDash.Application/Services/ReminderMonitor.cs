@@ -75,15 +75,17 @@ public class ReminderMonitor : IReminderMonitor
 
     private static DateTime ResolveDueAt(TaskItem task, TaskInstance instance)
     {
-        // Prefer explicit deadline time on the task if it falls on the instance day
-        if (task.Deadline.HasValue && task.Deadline.Value.Date == instance.ScheduledDate.Date)
-            return task.Deadline.Value;
+        // Prefer explicit deadline (date+time) when present
+        if (task.Deadline.HasValue)
+        {
+            if (task.Type == TaskType.OneTime)
+                return task.Deadline.Value;
+            // Recurring: use deadline's time-of-day on the instance date
+            return instance.ScheduledDate.Date
+                + task.Deadline.Value.TimeOfDay;
+        }
 
-        // One-time with deadline on another day still uses deadline
-        if (task.Type == TaskType.OneTime && task.Deadline.HasValue)
-            return task.Deadline.Value;
-
-        // Default: 21:00 on the scheduled day (reasonable evening reminder for daily habits)
+        // Default: 21:00 on the scheduled day
         return instance.ScheduledDate.Date.AddHours(21);
     }
 

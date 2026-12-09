@@ -13,80 +13,80 @@
             </StackPanel>
 
             <WrapPanel>
-                <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+                <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                         Padding="16" Margin="0,0,12,12" MinWidth="160">
                     <StackPanel>
-                        <TextBlock Text="COMPLETION RATE" FontSize="11" Foreground="#666"/>
+                        <TextBlock Text="COMPLETION RATE" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}"/>
                         <TextBlock x:Name="RateText" FontSize="28" FontWeight="SemiBold" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+                <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                         Padding="16" Margin="0,0,12,12" MinWidth="160">
                     <StackPanel>
-                        <TextBlock Text="SCHEDULED" FontSize="11" Foreground="#666"/>
+                        <TextBlock Text="SCHEDULED" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}"/>
                         <TextBlock x:Name="ScheduledText" FontSize="28" FontWeight="SemiBold" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+                <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                         Padding="16" Margin="0,0,12,12" MinWidth="160">
                     <StackPanel>
-                        <TextBlock Text="COMPLETED" FontSize="11" Foreground="#666"/>
+                        <TextBlock Text="COMPLETED" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}"/>
                         <TextBlock x:Name="CompletedText" FontSize="28" FontWeight="SemiBold" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
-                <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+                <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                         Padding="16" Margin="0,0,12,12" MinWidth="160">
                     <StackPanel>
-                        <TextBlock Text="OVERDUE" FontSize="11" Foreground="#666"/>
+                        <TextBlock Text="OVERDUE" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}"/>
                         <TextBlock x:Name="OverdueText" FontSize="28" FontWeight="SemiBold" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
             </WrapPanel>
 
             <!-- Chart -->
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+            <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                     Padding="16" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="COMPLETION % OVER TIME" FontSize="11" Foreground="#666" Margin="0,0,0,8"/>
+                    <TextBlock Text="COMPLETION % OVER TIME" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,8"/>
                     <lvc:CartesianChart x:Name="CompletionChart" Height="260"
                                         LegendPosition="Hidden"
                                         TooltipPosition="Top"/>
                 </StackPanel>
             </Border>
 
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+            <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                     Padding="16" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="TODAY" FontSize="11" Foreground="#666" Margin="0,0,0,8"/>
+                    <TextBlock Text="TODAY" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,8"/>
                     <TextBlock x:Name="TodayText" FontSize="16"/>
-                    <TextBlock x:Name="ActiveText" FontSize="14" Foreground="#666" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="ActiveText" FontSize="14" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,6,0,0"/>
                 </StackPanel>
             </Border>
 
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+            <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                     Padding="16" Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="BY CATEGORY" FontSize="11" Foreground="#666" Margin="0,0,0,8"/>
+                    <TextBlock Text="BY CATEGORY" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,8"/>
                     <ItemsControl x:Name="CategoryList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding Display}" Margin="0,4" Foreground="#333"/>
+                                <TextBlock Text="{Binding Display}" Margin="0,4" Foreground="{DynamicResource Theme.TextPrimary}"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="EmptyCat" Text="No data in this range." Foreground="#999" Visibility="Collapsed"/>
+                    <TextBlock x:Name="EmptyCat" Text="No data in this range." Foreground="{DynamicResource Theme.TextMuted}" Visibility="Collapsed"/>
                 </StackPanel>
             </Border>
 
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16">
+            <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6" Padding="16">
                 <StackPanel>
-                    <TextBlock Text="DAILY BREAKDOWN" FontSize="11" Foreground="#666" Margin="0,0,0,8"/>
+                    <TextBlock Text="DAILY BREAKDOWN" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,8"/>
                     <ItemsControl x:Name="DailyList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="0,3">
                                     <TextBlock Text="{Binding DateLabel}" Width="110"/>
-                                    <TextBlock Text="{Binding Summary}" Foreground="#555"/>
+                                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Theme.TextSecondary}"/>
                                 </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>

@@ -17,10 +17,18 @@ public class TaskItem
     public DateTime? Deadline { get; set; }
     public string? Notes { get; set; }
     public bool IsArchived { get; set; }
+
+    /// <summary>Planned duration in minutes (optional).</summary>
+    public int? EstimatedMinutes { get; set; }
+
     public RecurrenceRule? Recurrence { get; set; }
     public ICollection<TaskInstance> Instances { get; set; } = new List<TaskInstance>();
     public ICollection<TaskTag> TaskTags { get; set; } = new List<TaskTag>();
     public ICollection<Reminder> Reminders { get; set; } = new List<Reminder>();
+    public ICollection<TaskDependency> Dependencies { get; set; } = new List<TaskDependency>();
+    public ICollection<TaskDependency> Dependents { get; set; } = new List<TaskDependency>();
+
+    public override string ToString() => Title;
 }
 
 public enum TaskType
@@ -36,4 +44,11 @@ public enum Priority
     Normal,
     High,
     Critical
+}
+
+public enum RecurrenceEditScope
+{
+    ThisOccurrenceOnly,
+    ThisAndFuture,
+    EntireSeries
 }

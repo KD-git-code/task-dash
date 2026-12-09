@@ -1,114 +1,65 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using Microsoft.Extensions.DependencyInjection;
-using TaskDash.Application.Interfaces;
-using TaskDash.Domain.Entities;
-using TaskDash.UI.Windows;
+using TaskDash.UI.ViewModels;
 
 namespace TaskDash.UI.Views;
 
 public partial class TodayView : UserControl
 {
-    private readonly ITaskService _taskService;
+    private readonly TodayViewModel _vm;
 
     public TodayView()
     {
         InitializeComponent();
-        _taskService = App.Services.GetRequiredService<ITaskService>();
-        Loaded += async (s, e) => await RefreshAsync();
+        _vm = new TodayViewModel();
+        DataContext = _vm;
+        Loaded += async (_, _) => await SyncUiAsync();
+        Unloaded += (_, _) => _vm.Detach();
+        AppEvents.DataChanged += OnDataChanged;
     }
 
-    private async Task RefreshAsync()
+    private async void OnDataChanged()
     {
-        DateHeader.Text = DateTime.Now.ToString("dddd, d MMMM yyyy");
-
-        await _taskService.EnsureInstancesAroundTodayAsync();
-
-        // Today
-        var todayInstances = (await _taskService.GetInstancesForDateAsync(DateTime.Today)).ToList();
-        var todayItems = todayInstances.Select(ToItem).ToList();
-        TodayList.ItemsSource = todayItems;
-        EmptyToday.Visibility = todayItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        var completed = todayItems.Count(x => x.IsCompleted);
-        var total = todayItems.Count;
-        ProgressText.Text = total == 0
-            ? "No tasks scheduled"
-            : $"{completed} / {total} completed  ({(completed * 100.0 / total):0.0}%)";
-        ProgressBar.Value = total > 0 ? completed * 100.0 / total : 0;
-
-        // Overdue
-        var overdue = (await _taskService.GetOverdueInstancesAsync()).ToList();
-        var overdueItems = overdue.Select(i =>
-        {
-            var item = ToItem(i);
-            item.DateLabel = i.ScheduledDate.ToString("ddd d MMM");
-            return item;
-        }).ToList();
-        OverdueList.ItemsSource = overdueItems;
-        OverdueCard.Visibility = overdueItems.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-        // Upcoming (next 7 days, exclude today)
-        var upcoming = (await _taskService.GetUpcomingInstancesAsync(7)).ToList();
-        var upcomingItems = upcoming.Select(i => new TodayTaskItem
-        {
-            InstanceId = i.Id,
-            Title = i.Task.Title,
-            DateLabel = i.ScheduledDate.Date == DateTime.Today.AddDays(1)
-                ? "Tomorrow"
-                : i.ScheduledDate.ToString("ddd d MMM"),
-            CategoryName = i.Task.Category?.Name
-        }).ToList();
-        UpcomingList.ItemsSource = upcomingItems;
-        EmptyUpcoming.Visibility = upcomingItems.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!IsLoaded) return;
+        await SyncUiAsync();
     }
 
-    private static TodayTaskItem ToItem(TaskInstance i)
+    private async Task SyncUiAsync()
     {
-        var completed = i.Status == CompletionStatus.Completed;
-        return new TodayTaskItem
-        {
-            InstanceId = i.Id,
-            Title = i.Task.Title,
-            IsCompleted = completed,
-            CategoryName = i.Task.Category?.Name,
-            Strike = completed ? TextDecorations.Strikethrough : null
-        };
+        await _vm.RefreshAsync();
+
+        DateHeader.Text = _vm.DateHeader;
+        ProgressText.Text = _vm.ProgressText;
+        ProgressBar.Value = _vm.ProgressPercent;
+        OverdueList.ItemsSource = _vm.OverdueTasks;
+        OverdueCard.Visibility = _vm.OverdueVisibility;
+        TodayList.ItemsSource = _vm.TodayTasks;
+        UpcomingList.ItemsSource = _vm.UpcomingTasks;
+        EmptyUpcoming.Visibility = _vm.EmptyUpcomingVisibility;
+        EmptyToday.Visibility = _vm.TodayTasks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async void Task_Checked(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox { Tag: Guid id })
+        if (sender is CheckBox { DataContext: TodayTaskItemVm item })
         {
-            await _taskService.CompleteInstanceAsync(id);
-            await RefreshAsync();
+            item.IsCompleted = true;
+            await _vm.ToggleCompleteCommand.ExecuteAsync(item);
         }
     }
 
     private async void Task_Unchecked(object sender, RoutedEventArgs e)
     {
-        if (sender is CheckBox { Tag: Guid id })
+        if (sender is CheckBox { DataContext: TodayTaskItemVm item })
         {
-            await _taskService.UncompleteInstanceAsync(id);
-            await RefreshAsync();
+            item.IsCompleted = false;
+            await _vm.ToggleCompleteCommand.ExecuteAsync(item);
         }
     }
 
     private async void AddTask_Click(object sender, RoutedEventArgs e)
     {
-        var win = new AddTaskWindow { Owner = Window.GetWindow(this) };
-        if (win.ShowDialog() == true)
-            await RefreshAsync();
+        await _vm.AddTaskCommand.ExecuteAsync(null);
+        await SyncUiAsync();
     }
-}
-
-public class TodayTaskItem
-{
-    public Guid InstanceId { get; set; }
-    public string Title { get; set; } = "";
-    public bool IsCompleted { get; set; }
-    public string? CategoryName { get; set; }
-    public string? DateLabel { get; set; }
-    public TextDecorationCollection? Strike { get; set; }
 }

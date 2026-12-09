@@ -22,18 +22,21 @@ public class RecurrenceEngine : IRecurrenceEngine
         switch (task.Type)
         {
             case TaskType.OneTime:
-                // One-time: appear on the deadline date (or creation date if no deadline).
-                // Allow past deadlines so overdue works correctly.
                 if (task.Deadline.HasValue)
                     return task.Deadline.Value.Date == d;
-                var created = task.CreatedAt.Date;
-                var start = task.StartDate?.Date ?? created;
-                return start == d;
+                var startOne = task.StartDate?.Date ?? task.CreatedAt.Date;
+                return startOne == d;
 
             case TaskType.Daily:
             {
                 var seriesStart = task.StartDate?.Date ?? task.CreatedAt.Date;
-                return d >= seriesStart;
+                if (d < seriesStart) return false;
+                if (task.Recurrence != null && task.Recurrence.Type == RecurrenceType.Daily)
+                {
+                    var daysSince = (d - seriesStart).Days;
+                    return daysSince % Math.Max(1, task.Recurrence.Interval) == 0;
+                }
+                return true;
             }
 
             case TaskType.CustomRecurring:
@@ -56,26 +59,64 @@ public class RecurrenceEngine : IRecurrenceEngine
         switch (rule.Type)
         {
             case RecurrenceType.Daily:
+            {
                 var daysSince = (date - seriesStart).Days;
                 return daysSince >= 0 && daysSince % Math.Max(1, rule.Interval) == 0;
+            }
 
             case RecurrenceType.Weekly:
+            {
+                var weeksSince = (int)((date - seriesStart).TotalDays / 7);
+                if (weeksSince % Math.Max(1, rule.Interval) != 0)
+                    return false;
+
                 if (string.IsNullOrWhiteSpace(rule.DaysOfWeek))
-                    return date.DayOfWeek == DayOfWeek.Monday;
-                var allowed = rule.DaysOfWeek
-                    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(s => int.Parse(s))
-                    .ToHashSet();
+                    return date.DayOfWeek == seriesStart.DayOfWeek;
+
+                var allowed = ParseDaysOfWeek(rule.DaysOfWeek);
                 return allowed.Contains((int)date.DayOfWeek);
+            }
 
             case RecurrenceType.Monthly:
-                if (rule.DayOfMonth.HasValue)
-                    return date.Day == rule.DayOfMonth.Value;
-                return date.Day == seriesStart.Day;
+            {
+                var monthsSince = (date.Year - seriesStart.Year) * 12 + (date.Month - seriesStart.Month);
+                if (monthsSince < 0 || monthsSince % Math.Max(1, rule.Interval) != 0)
+                    return false;
+
+                return rule.MonthlyMode switch
+                {
+                    MonthlyRecurrenceMode.LastWeekday =>
+                        IsLastWeekdayOfMonth(date, rule.Weekday ?? (int)seriesStart.DayOfWeek),
+                    _ => IsDayOfMonthMatch(date, rule.DayOfMonth ?? seriesStart.Day)
+                };
+            }
 
             default:
                 return false;
         }
+    }
+
+    private static HashSet<int> ParseDaysOfWeek(string daysOfWeek)
+    {
+        return daysOfWeek
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(s => int.Parse(s))
+            .Where(n => n is >= 0 and <= 6)
+            .ToHashSet();
+    }
+
+    public static bool IsLastWeekdayOfMonth(DateTime date, int weekday)
+    {
+        if ((int)date.DayOfWeek != weekday) return false;
+        var next = date.AddDays(7);
+        return next.Month != date.Month;
+    }
+
+    public static bool IsDayOfMonthMatch(DateTime date, int dayOfMonth)
+    {
+        var lastDay = DateTime.DaysInMonth(date.Year, date.Month);
+        var target = Math.Min(Math.Max(1, dayOfMonth), lastDay);
+        return date.Day == target;
     }
 
     public async Task GenerateInstancesAsync(TaskItem task, DateTime start, DateTime end, CancellationToken ct = default)
@@ -108,5 +149,17 @@ public class RecurrenceEngine : IRecurrenceEngine
         }
 
         await _db.SaveChangesAsync(ct);
+    }
+
+    public DateTime? GetNextOccurrence(TaskItem task, DateTime from, int maxDaysToSearch = 366)
+    {
+        var d = from.Date;
+        for (int i = 0; i < maxDaysToSearch; i++)
+        {
+            if (ShouldOccurOn(task, d))
+                return d;
+            d = d.AddDays(1);
+        }
+        return null;
     }
 }

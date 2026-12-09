@@ -11,6 +11,9 @@ public class TaskInstance
     public CompletionStatus Status { get; set; } = CompletionStatus.Pending;
     public DateTime? CompletedAt { get; set; }
     public string? Notes { get; set; }
+
+    /// <summary>Actual time spent in minutes (optional).</summary>
+    public int? ActualMinutes { get; set; }
 }
 
 public enum CompletionStatus
@@ -18,5 +21,7 @@ public enum CompletionStatus
     Pending,
     Completed,
     Skipped,
-    Overdue
+    Overdue,
+    /// <summary>Completed after the deadline had already passed.</summary>
+    CompletedLate
 }

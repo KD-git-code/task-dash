@@ -14,6 +14,8 @@ public class TaskDashDbContext : DbContext
     public DbSet<TaskTag> TaskTags => Set<TaskTag>();
     public DbSet<RecurrenceRule> RecurrenceRules => Set<RecurrenceRule>();
     public DbSet<Reminder> Reminders => Set<Reminder>();
+    public DbSet<TaskDependency> TaskDependencies => Set<TaskDependency>();
+    public DbSet<AppSettings> AppSettings => Set<AppSettings>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,6 +25,7 @@ public class TaskDashDbContext : DbContext
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.Title).IsRequired().HasMaxLength(500);
+            e.Property(x => x.EstimatedMinutes);
             e.HasOne(x => x.Category).WithMany(c => c.Tasks).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Recurrence).WithOne(r => r.Task).HasForeignKey<RecurrenceRule>(r => r.TaskId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -56,12 +59,47 @@ public class TaskDashDbContext : DbContext
         modelBuilder.Entity<RecurrenceRule>(e =>
         {
             e.HasKey(x => x.Id);
+            // MonthlyMode and Weekday are simple columns; defaults handled by entity
         });
 
         modelBuilder.Entity<Reminder>(e =>
         {
             e.HasKey(x => x.Id);
             e.HasOne(x => x.Task).WithMany(t => t.Reminders).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskDependency>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.HasOne(x => x.DependentTask)
+                .WithMany(t => t.Dependencies)
+                .HasForeignKey(x => x.DependentTaskId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.PrerequisiteTask)
+                .WithMany(t => t.Dependents)
+                .HasForeignKey(x => x.PrerequisiteTaskId)
+                .OnDelete(DeleteBehavior.Restrict); // don't cascade-delete the prerequisite
+            e.HasIndex(x => new { x.DependentTaskId, x.PrerequisiteTaskId }).IsUnique();
+        });
+
+        modelBuilder.Entity<AppSettings>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.ThemeId).HasMaxLength(64);
+            e.Property(x => x.CalendarExpandRecurring);
+        });
+
+        modelBuilder.Entity<AppSettings>().HasData(new AppSettings
+        {
+            Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+            NotificationsEnabled = true,
+            QuietHoursEnabled = false,
+            QuietHoursStartMinutes = 22 * 60,
+            QuietHoursEndMinutes = 7 * 60,
+            AutoBackupEnabled = true,
+            AutoBackupRetainCount = 3,
+            ThemeId = "midnight-indigo",
+            CalendarExpandRecurring = false
         });
 
         // Seed default categories
