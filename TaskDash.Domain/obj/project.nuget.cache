@@ -1,8 +1,12 @@
 {
   "version": 2,
-  "dgSpecHash": "zYP338+6vgk=",
+  "dgSpecHash": "bojNfejgd6U=",
   "success": true,
-  "projectFilePath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj",
-  "expectedPackageFiles": [],
+  "projectFilePath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\Hp\\.nuget\\packages\\microsoft.netcore.app.ref\\8.0.34\\microsoft.netcore.app.ref.8.0.34.nupkg.sha512",
+    "C:\\Users\\Hp\\.nuget\\packages\\microsoft.windowsdesktop.app.ref\\8.0.34\\microsoft.windowsdesktop.app.ref.8.0.34.nupkg.sha512",
+    "C:\\Users\\Hp\\.nuget\\packages\\microsoft.aspnetcore.app.ref\\8.0.34\\microsoft.aspnetcore.app.ref.8.0.34.nupkg.sha512"
+  ],
   "logs": []
 }

@@ -12,7 +12,7 @@
             <ItemsControl x:Name="DayList">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6"
+                        <Border Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1" CornerRadius="6"
                                 Padding="12" Margin="0,0,0,10">
                             <StackPanel>
                                 <TextBlock Text="{Binding DayLabel}" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,8"/>
@@ -20,14 +20,14 @@
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <DockPanel Margin="0,3">
-                                                <TextBlock Text="{Binding TimeLabel}" Width="50" Foreground="#666" DockPanel.Dock="Left"/>
+                                                <TextBlock Text="{Binding TimeLabel}" Width="50" Foreground="{DynamicResource Theme.TextMuted}" DockPanel.Dock="Left"/>
                                                 <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
-                                                <TextBlock Text="{Binding StatusLabel}" DockPanel.Dock="Right" Foreground="#888" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{Binding StatusLabel}" DockPanel.Dock="Right" Foreground="{DynamicResource Theme.TextMuted}" Margin="8,0,0,0"/>
                                             </DockPanel>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                                <TextBlock Text="{Binding EmptyLabel}" Foreground="#999" FontSize="12"/>
+                                <TextBlock Text="{Binding EmptyLabel}" Foreground="{DynamicResource Theme.TextMuted}" FontSize="12"/>
                             </StackPanel>
                         </Border>
                     </DataTemplate>

@@ -94,7 +94,8 @@ public class TaskDashDbContext : DbContext
             QuietHoursStartMinutes = 22 * 60,
             QuietHoursEndMinutes = 7 * 60,
             AutoBackupEnabled = true,
-            AutoBackupRetainCount = 3
+            AutoBackupRetainCount = 3,
+            ThemeId = "midnight-indigo"
         });
 
         // Seed default categories

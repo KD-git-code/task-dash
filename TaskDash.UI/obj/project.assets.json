@@ -1,7 +1,7 @@
 {
-  "version": 3,
+  "version": 4,
   "targets": {
-    "net8.0-windows10.0.17763": {
+    "net8.0-windows10.0.17763.0": {
       "CommunityToolkit.Mvvm/8.3.2": {
         "type": "package",
         "compile": {
@@ -3778,7 +3778,7 @@
     }
   },
   "projectFileDependencyGroups": {
-    "net8.0-windows10.0.17763": [
+    "net8.0-windows10.0.17763.0": [
       "CommunityToolkit.Mvvm >= 8.3.2",
       "LiveChartsCore.SkiaSharpView.WPF >= 2.0.0-rc2",
       "Microsoft.EntityFrameworkCore.Design >= 8.0.8",
@@ -3797,11 +3797,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.UI\\TaskDash.UI.csproj",
+      "projectUniqueName": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.UI\\TaskDash.UI.csproj",
       "projectName": "TaskDash.UI",
-      "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.UI\\TaskDash.UI.csproj",
+      "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.UI\\TaskDash.UI.csproj",
       "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-      "outputPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.UI\\obj\\",
+      "outputPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.UI\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -3813,20 +3813,21 @@
         "https://api.nuget.org/v3/index.json": {}
       },
       "frameworks": {
-        "net8.0-windows10.0.17763": {
+        "net8.0-windows10.0.17763.0": {
+          "framework": "net8.0-windows10.0.17763",
           "targetAlias": "net8.0-windows10.0.17763.0",
           "projectReferences": {
-            "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj": {
-              "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Application\\TaskDash.Application.csproj"
+            "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj": {
+              "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Application\\TaskDash.Application.csproj"
             },
-            "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj": {
-              "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Core\\TaskDash.Core.csproj"
+            "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj": {
+              "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Core\\TaskDash.Core.csproj"
             },
-            "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
-              "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj"
+            "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
+              "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj"
             },
-            "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
-              "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj"
+            "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj": {
+              "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj"
             }
           }
         }
@@ -3840,10 +3841,12 @@
         "enableAudit": "true",
         "auditLevel": "low",
         "auditMode": "direct"
-      }
+      },
+      "SdkAnalysisLevel": "10.0.400"
     },
     "frameworks": {
-      "net8.0-windows10.0.17763": {
+      "net8.0-windows10.0.17763.0": {
+        "framework": "net8.0-windows10.0.17763",
         "targetAlias": "net8.0-windows10.0.17763.0",
         "dependencies": {
           "CommunityToolkit.Mvvm": {
@@ -3886,22 +3889,38 @@
         "warn": true,
         "downloadDependencies": [
           {
+            "name": "Microsoft.AspNetCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Host.win-x64",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
             "name": "Microsoft.Windows.SDK.NET.Ref",
-            "version": "[10.0.17763.56, 10.0.17763.56]"
+            "version": "[10.0.17763.57, 10.0.17763.57]"
+          },
+          {
+            "name": "Microsoft.WindowsDesktop.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
           }
         ],
         "frameworkReferences": {
           "Microsoft.NETCore.App": {
             "privateAssets": "all"
           },
-          "Microsoft.Windows.SDK.NET.Ref": {
+          "Microsoft.Windows.SDK.NET.Ref.Windows": {
             "privateAssets": "all"
           },
           "Microsoft.WindowsDesktop.App": {
             "privateAssets": "none"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.424/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.405/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

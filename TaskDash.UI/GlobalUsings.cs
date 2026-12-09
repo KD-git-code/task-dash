@@ -15,3 +15,4 @@ global using VerticalAlignment = System.Windows.VerticalAlignment;
 global using Window = System.Windows.Window;
 global using WindowState = System.Windows.WindowState;
 global using RoutedEventArgs = System.Windows.RoutedEventArgs;
+global using Brush = System.Windows.Media.Brush;

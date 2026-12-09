@@ -23,8 +23,7 @@ public partial class CalendarView : UserControl
     private static readonly SolidColorBrush Level4 = BrushFrom("#216E39"); // very high
     // Incomplete / poor day (had tasks but low completion)
     private static readonly SolidColorBrush LevelMiss = BrushFrom("#F0C0A0");
-    private static readonly SolidColorBrush OutsideMonth = BrushFrom("#F5F5F5");
-    private static readonly SolidColorBrush TodayBorder = BrushFrom("#0078D4");
+    // Outside-month / today border pulled from theme at render time (see ThemeBrush)
 
     public CalendarView()
     {
@@ -46,6 +45,17 @@ public partial class CalendarView : UserControl
     private static SolidColorBrush BrushFrom(string hex)
     {
         return (SolidColorBrush)new BrushConverter().ConvertFrom(hex)!;
+    }
+
+    private static System.Windows.Media.Brush ThemeBrush(string key, System.Windows.Media.Brush fallback)
+    {
+        try
+        {
+            if (System.Windows.Application.Current?.Resources[key] is System.Windows.Media.Brush b)
+                return b;
+        }
+        catch { }
+        return fallback;
     }
 
     /// <summary>
@@ -98,7 +108,7 @@ public partial class CalendarView : UserControl
         {
             var cell = new Border
             {
-                BorderBrush = BrushFrom("#E0E0E0"),
+                BorderBrush = ThemeBrush("Theme.BorderSubtle", BrushFrom("#E0E0E0")),
                 BorderThickness = new Thickness(0.5),
                 Margin = new Thickness(1),
                 Padding = new Thickness(4),
@@ -108,7 +118,7 @@ public partial class CalendarView : UserControl
             int dayNum = i - offset + 1;
             if (dayNum < 1 || dayNum > daysInMonth)
             {
-                cell.Background = OutsideMonth;
+                cell.Background = ThemeBrush("Theme.SurfaceSunken", BrushFrom("#F5F5F5"));
                 MonthGrid.Children.Add(cell);
                 continue;
             }
@@ -124,7 +134,7 @@ public partial class CalendarView : UserControl
 
             if (day == DateTime.Today)
             {
-                cell.BorderBrush = TodayBorder;
+                cell.BorderBrush = ThemeBrush("Theme.Accent", BrushFrom("#F43F5E"));
                 cell.BorderThickness = new Thickness(2);
             }
 

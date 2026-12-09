@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "targets": {
     "net8.0": {
       "Humanizer.Core/2.14.1": {
@@ -2555,11 +2555,11 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
+      "projectUniqueName": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
       "projectName": "TaskDash.Infrastructure",
-      "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
+      "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Infrastructure\\TaskDash.Infrastructure.csproj",
       "packagesPath": "C:\\Users\\Hp\\.nuget\\packages\\",
-      "outputPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Infrastructure\\obj\\",
+      "outputPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Infrastructure\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Hp\\AppData\\Roaming\\NuGet\\NuGet.Config"
@@ -2572,10 +2572,11 @@
       },
       "frameworks": {
         "net8.0": {
+          "framework": "net8.0",
           "targetAlias": "net8.0",
           "projectReferences": {
-            "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
-              "projectPath": "C:\\Scripts\\TaskDashfff\\TaskDash\\TaskDash.Domain\\TaskDash.Domain.csproj"
+            "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj": {
+              "projectPath": "C:\\Scripts\\TaskDashfff\\task-dash\\TaskDash.Domain\\TaskDash.Domain.csproj"
             }
           }
         }
@@ -2589,10 +2590,12 @@
         "enableAudit": "true",
         "auditLevel": "low",
         "auditMode": "direct"
-      }
+      },
+      "SdkAnalysisLevel": "10.0.400"
     },
     "frameworks": {
       "net8.0": {
+        "framework": "net8.0",
         "targetAlias": "net8.0",
         "dependencies": {
           "Microsoft.EntityFrameworkCore.Design": {
@@ -2617,12 +2620,26 @@
         ],
         "assetTargetFallback": true,
         "warn": true,
+        "downloadDependencies": [
+          {
+            "name": "Microsoft.AspNetCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.NETCore.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          },
+          {
+            "name": "Microsoft.WindowsDesktop.App.Ref",
+            "version": "[8.0.34, 8.0.34]"
+          }
+        ],
         "frameworkReferences": {
           "Microsoft.NETCore.App": {
             "privateAssets": "all"
           }
         },
-        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.424/PortableRuntimeIdentifierGraph.json"
+        "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\10.0.405/PortableRuntimeIdentifierGraph.json"
       }
     }
   }

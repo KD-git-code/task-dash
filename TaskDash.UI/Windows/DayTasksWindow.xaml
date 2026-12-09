@@ -4,14 +4,14 @@
         Title="Day Tasks" Height="420" Width="380"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
-        Background="#F5F5F5">
+        Background="{DynamicResource Theme.Background}">
     <DockPanel Margin="16">
         <TextBlock x:Name="HeaderText" DockPanel.Dock="Top" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
         <Button DockPanel.Dock="Bottom" Content="Close" Width="90" Height="32" HorizontalAlignment="Right"
                 IsCancel="True" Margin="0,12,0,0" Click="Close_Click"/>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
             <StackPanel>
-                <TextBlock Text="COMPLETED" FontWeight="Bold" FontSize="11" Foreground="#2E7D32" Margin="0,0,0,6"/>
+                <TextBlock Text="COMPLETED" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource Theme.Success}" Margin="0,0,0,6"/>
                 <ItemsControl x:Name="CompletedList" Margin="0,0,0,16">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -19,9 +19,9 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock x:Name="EmptyCompleted" Text="None" Foreground="#999" Margin="0,0,0,16" Visibility="Collapsed"/>
+                <TextBlock x:Name="EmptyCompleted" Text="None" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,16" Visibility="Collapsed"/>
 
-                <TextBlock Text="INCOMPLETE" FontWeight="Bold" FontSize="11" Foreground="#C42B1C" Margin="0,0,0,6"/>
+                <TextBlock Text="INCOMPLETE" FontWeight="Bold" FontSize="11" Foreground="{DynamicResource Theme.Danger}" Margin="0,0,0,6"/>
                 <ItemsControl x:Name="IncompleteList">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
@@ -29,7 +29,7 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock x:Name="EmptyIncomplete" Text="None" Foreground="#999" Visibility="Collapsed"/>
+                <TextBlock x:Name="EmptyIncomplete" Text="None" Foreground="{DynamicResource Theme.TextMuted}" Visibility="Collapsed"/>
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

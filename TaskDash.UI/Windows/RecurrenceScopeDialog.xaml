@@ -4,11 +4,11 @@
         Title="Recurring task" Height="280" Width="420"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        Background="#F5F5F5">
+        Background="{DynamicResource Theme.Background}">
     <DockPanel Margin="20">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Cancel" Width="90" Height="32" Margin="0,0,8,0" Click="Cancel_Click" IsCancel="True"/>
-            <Button Content="OK" Width="90" Height="32" Background="#0078D4" Foreground="White"
+            <Button Content="OK" Width="90" Height="32" Background="{DynamicResource Theme.Accent}" Foreground="{DynamicResource Theme.TextOnAccent}"
                     Click="Ok_Click" IsDefault="True"/>
         </StackPanel>
 
@@ -19,17 +19,17 @@
             <RadioButton x:Name="ScopeThisOnly" Content="This occurrence only"
                          GroupName="Scope" Margin="0,4" IsChecked="True"/>
             <TextBlock Text="Only the selected date is affected. Other dates in the series stay unchanged."
-                       FontSize="11" Foreground="#666" Margin="24,0,0,10" TextWrapping="Wrap"/>
+                       FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="24,0,0,10" TextWrapping="Wrap"/>
 
             <RadioButton x:Name="ScopeThisAndFuture" Content="This and future occurrences"
                          GroupName="Scope" Margin="0,4"/>
             <TextBlock Text="Past history is kept. From this date onward the series uses the new settings (or ends)."
-                       FontSize="11" Foreground="#666" Margin="24,0,0,10" TextWrapping="Wrap"/>
+                       FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="24,0,0,10" TextWrapping="Wrap"/>
 
             <RadioButton x:Name="ScopeEntire" Content="Entire series"
                          GroupName="Scope" Margin="0,4"/>
             <TextBlock Text="The whole recurring task definition is updated or removed."
-                       FontSize="11" Foreground="#666" Margin="24,0,0,0" TextWrapping="Wrap"/>
+                       FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="24,0,0,0" TextWrapping="Wrap"/>
         </StackPanel>
     </DockPanel>
 </Window>

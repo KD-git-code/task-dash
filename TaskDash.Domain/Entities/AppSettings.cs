@@ -22,4 +22,9 @@ public class AppSettings
     /// <summary>How many automatic JSON snapshots to keep (default 3).</summary>
     public int AutoBackupRetainCount { get; set; } = 3;
     public DateTime? LastAutoBackupAt { get; set; }
+
+    /// <summary>
+    /// Selected UI colour theme id (see ThemeManager). Defaults to "midnight-indigo".
+    /// </summary>
+    public string ThemeId { get; set; } = "midnight-indigo";
 }

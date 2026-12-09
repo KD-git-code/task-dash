@@ -1,78 +1,156 @@
 <UserControl x:Class="TaskDash.UI.Views.SettingsView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="8">
-        <StackPanel MaxWidth="560">
-            <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,20"/>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
+        <StackPanel MaxWidth="640">
+            <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
+
+            <!-- Appearance / Theme -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="APPEARANCE" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="Choose a colour theme. Changes apply immediately across the whole application."
+                               Foreground="{DynamicResource Theme.TextSecondary}"
+                               TextWrapping="Wrap" Margin="0,0,0,14"/>
+
+                    <ItemsControl ItemsSource="{Binding Themes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Width="180" Margin="0,0,10,10" Padding="12"
+                                        CornerRadius="10" Cursor="Hand"
+                                        BorderThickness="2"
+                                        Background="{DynamicResource Theme.SurfaceElevated}"
+                                        MouseLeftButtonUp="ThemeCard_Click"
+                                        Tag="{Binding Id}">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource Theme.BorderSubtle}"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource Theme.Accent}"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel>
+                                        <!-- Colour swatches -->
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                            <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="{Binding BaseColor}"/>
+                                                </Border.Background>
+                                            </Border>
+                                            <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="{Binding SecondaryColor}"/>
+                                                </Border.Background>
+                                            </Border>
+                                            <Border Width="22" Height="22" CornerRadius="4">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="{Binding AccentColor}"/>
+                                                </Border.Background>
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Theme.TextPrimary}"/>
+                                        <TextBlock Text="{Binding Description}" FontSize="11"
+                                                   Foreground="{DynamicResource Theme.TextMuted}"
+                                                   TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
 
             <!-- Notifications -->
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+            <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="NOTIFICATIONS" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="NOTIFICATIONS" Style="{StaticResource SectionHeader}"/>
                     <CheckBox Content="Enable toast notifications" IsChecked="{Binding NotificationsEnabled}" Margin="0,0,0,8"/>
                     <CheckBox Content="Quiet hours" IsChecked="{Binding QuietHoursEnabled}" Margin="0,0,0,8"/>
                     <StackPanel Orientation="Horizontal" Margin="20,0,0,0">
-                        <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                        <TextBox Width="60" Text="{Binding QuietStartText, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="to" VerticalAlignment="Center" Margin="8,0,6,0"/>
-                        <TextBox Width="60" Text="{Binding QuietEndText, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="(HH:mm, may span midnight)" FontSize="11" Foreground="#888" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                        <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
+                        <TextBox Width="64" Text="{Binding QuietStartText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="to" VerticalAlignment="Center" Margin="10,0,6,0"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
+                        <TextBox Width="64" Text="{Binding QuietEndText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="(HH:mm, may span midnight)" FontSize="11"
+                                   Foreground="{DynamicResource Theme.TextMuted}"
+                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
 
             <!-- Auto backup -->
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+            <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="AUTOMATIC BACKUPS" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="AUTOMATIC BACKUPS" Style="{StaticResource SectionHeader}"/>
                     <CheckBox Content="Enable automatic JSON backups" IsChecked="{Binding AutoBackupEnabled}" Margin="0,0,0,8"/>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Text="Keep latest" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBox Width="40" Text="{Binding AutoBackupRetainCount, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="snapshots" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                        <TextBlock Text="Keep latest" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
+                        <TextBox Width="44" Text="{Binding AutoBackupRetainCount, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="snapshots" VerticalAlignment="Center" Margin="8,0,0,0"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
                     </StackPanel>
-                    <TextBlock>
-                        <Run Text="Last automatic backup: "/>
-                        <Run Text="{Binding LastBackupText}"/>
-                    </TextBlock>
+                    <TextBlock Text="{Binding LastBackupText}" FontSize="12"
+                               Foreground="{DynamicResource Theme.TextMuted}"/>
                 </StackPanel>
             </Border>
 
             <!-- Data -->
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+            <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="DATA" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="DATA" Style="{StaticResource SectionHeader}"/>
                     <TextBlock Text="Database location" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                    <TextBlock Text="{Binding DatabasePath}" TextWrapping="Wrap" Foreground="#444" Margin="0,0,0,8"/>
-                    <Button Content="Open data folder" HorizontalAlignment="Left" Padding="12,6"
-                            Command="{Binding OpenDataFolderCommand}" Margin="0,0,0,12"/>
+                    <TextBlock Text="{Binding DatabasePath}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,10"/>
+                    <Button Content="Open data folder" HorizontalAlignment="Left"
+                            Style="{StaticResource BtnGhost}"
+                            Command="{Binding OpenDataFolderCommand}"/>
                 </StackPanel>
             </Border>
 
             <!-- Export / Import -->
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,14">
+            <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="EXPORT / IMPORT" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="EXPORT / IMPORT" Style="{StaticResource SectionHeader}"/>
                     <TextBlock Text="JSON backups can be imported later. Automatic backups keep only the latest N files."
-                               Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                               Foreground="{DynamicResource Theme.TextSecondary}"
+                               Margin="0,0,0,12" TextWrapping="Wrap"/>
                     <WrapPanel>
-                        <Button Content="Export JSON" Padding="12,6" Margin="0,0,8,8" Command="{Binding ExportJsonCommand}"/>
-                        <Button Content="Export CSV" Padding="12,6" Margin="0,0,8,8" Command="{Binding ExportCsvCommand}"/>
-                        <Button Content="Backup now (JSON)" Padding="12,6" Margin="0,0,8,8" Command="{Binding BackupNowCommand}"/>
-                        <Button Content="Import JSON…" Padding="12,6" Margin="0,0,8,8" Command="{Binding ImportJsonCommand}"/>
+                        <Button Content="Export JSON" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
+                                Command="{Binding ExportJsonCommand}"/>
+                        <Button Content="Export CSV" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
+                                Command="{Binding ExportCsvCommand}"/>
+                        <Button Content="Backup now" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
+                                Command="{Binding BackupNowCommand}"/>
+                        <Button Content="Import JSON…" Style="{StaticResource BtnGhost}" Margin="0,0,8,8"
+                                Command="{Binding ImportJsonCommand}"/>
                     </WrapPanel>
-                    <TextBlock Text="{Binding StatusMessage}" Margin="0,6,0,0" Foreground="#0078D4" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding StatusMessage}" Margin="0,6,0,0"
+                               Foreground="{DynamicResource Theme.Secondary}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
-            <Button Content="Save settings" Padding="16,8" HorizontalAlignment="Left"
-                    Background="#0078D4" Foreground="White" Command="{Binding SaveSettingsCommand}"/>
+            <Button Content="Save settings" Style="{StaticResource BtnPrimary}"
+                    HorizontalAlignment="Left" Margin="0,4,0,0"
+                    Command="{Binding SaveSettingsCommand}"/>
 
-            <Border Background="White" BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,14,0,0">
+            <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
-                    <TextBlock Text="ABOUT" FontSize="11" FontWeight="Bold" Foreground="#666" Margin="0,0,0,10"/>
+                    <TextBlock Text="ABOUT" Style="{StaticResource SectionHeader}"/>
                     <TextBlock Text="TaskDash" FontWeight="SemiBold"/>
-                    <TextBlock Text="Local-first personal task dashboard" Foreground="#666"/>
+                    <TextBlock Text="Local-first personal task dashboard"
+                               Foreground="{DynamicResource Theme.TextMuted}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

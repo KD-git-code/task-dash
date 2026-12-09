@@ -17,7 +17,13 @@ public class SettingsService : ISettingsService
     public async Task<AppSettings> GetAsync()
     {
         var s = await _db.AppSettings.FirstOrDefaultAsync(x => x.Id == AppSettings.DefaultId);
-        if (s != null) return s;
+        if (s != null)
+        {
+            // Guard against null ThemeId from older DBs / partial migrations
+            if (string.IsNullOrWhiteSpace(s.ThemeId))
+                s.ThemeId = "midnight-indigo";
+            return s;
+        }
 
         s = new AppSettings { Id = AppSettings.DefaultId };
         _db.AppSettings.Add(s);
@@ -42,6 +48,9 @@ public class SettingsService : ISettingsService
             existing.AutoBackupEnabled = settings.AutoBackupEnabled;
             existing.AutoBackupRetainCount = Math.Clamp(settings.AutoBackupRetainCount, 1, 20);
             existing.LastAutoBackupAt = settings.LastAutoBackupAt;
+            existing.ThemeId = string.IsNullOrWhiteSpace(settings.ThemeId)
+                ? "midnight-indigo"
+                : settings.ThemeId;
         }
         await _db.SaveChangesAsync();
     }

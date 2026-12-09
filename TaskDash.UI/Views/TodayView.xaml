@@ -1,54 +1,49 @@
 <UserControl x:Class="TaskDash.UI.Views.TodayView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <UserControl.Resources>
-        <Style x:Key="SectionHeader" TargetType="TextBlock">
-            <Setter Property="FontWeight" Value="Bold"/>
-            <Setter Property="FontSize" Value="11"/>
-            <Setter Property="Foreground" Value="#666"/>
-            <Setter Property="Margin" Value="0,0,0,8"/>
-        </Style>
-        <Style x:Key="Card" TargetType="Border">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding" Value="14"/>
-            <Setter Property="Margin" Value="0,0,0,14"/>
-            <Setter Property="BorderBrush" Value="#E0E0E0"/>
-            <Setter Property="BorderThickness" Value="1"/>
-        </Style>
-    </UserControl.Resources>
-
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
         <StackPanel>
-            <!-- Header -->
-            <TextBlock x:Name="DateHeader" FontSize="22" FontWeight="SemiBold" Margin="0,0,0,16"/>
+            <!-- Header row -->
+            <DockPanel Margin="0,0,0,20" LastChildFill="False">
+                <TextBlock x:Name="DateHeader"
+                           Style="{StaticResource PageTitle}"
+                           Margin="0" VerticalAlignment="Center"/>
+                <Button DockPanel.Dock="Right"
+                        Content="+ Quick Add"
+                        Style="{StaticResource BtnPrimary}"
+                        Click="AddTask_Click"
+                        VerticalAlignment="Center"/>
+            </DockPanel>
 
             <!-- Progress -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="TODAY'S PROGRESS" Style="{StaticResource SectionHeader}"/>
-                    <TextBlock x:Name="ProgressText" FontSize="18" FontWeight="SemiBold"/>
-                    <ProgressBar x:Name="ProgressBar" Height="10" Margin="0,8,0,0" Maximum="100"
-                                 Foreground="#0078D4"/>
+                    <TextBlock x:Name="ProgressText" FontSize="18" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Theme.TextPrimary}"/>
+                    <ProgressBar x:Name="ProgressBar" Height="8" Margin="0,10,0,0" Maximum="100"/>
                 </StackPanel>
             </Border>
 
             <!-- Overdue -->
             <Border x:Name="OverdueCard" Style="{StaticResource Card}" Visibility="Collapsed">
                 <StackPanel>
-                    <TextBlock Text="OVERDUE" Style="{StaticResource SectionHeader}" Foreground="#C42B1C"/>
+                    <TextBlock Text="OVERDUE" Style="{StaticResource SectionHeader}"
+                               Foreground="{DynamicResource Theme.Danger}"/>
                     <ItemsControl x:Name="OverdueList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel Margin="0,3">
+                                <DockPanel Margin="0,4">
                                     <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsCompleted}"
                                               Tag="{Binding InstanceId}"
                                               Checked="Task_Checked" Unchecked="Task_Unchecked"
-                                              VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                              VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
-                                               TextDecorations="{Binding Strike}" Foreground="#C42B1C"/>
-                                    <TextBlock DockPanel.Dock="Right" Text="{Binding DateLabel}"
-                                               Foreground="#999" FontSize="11" Margin="8,0,0,0"
+                                               TextDecorations="{Binding Strike}"
+                                               Foreground="{DynamicResource Theme.TextPrimary}"/>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding CategoryName}"
+                                               Foreground="{DynamicResource Theme.TextMuted}"
+                                               FontSize="12" Margin="10,0,0,0"
                                                VerticalAlignment="Center"/>
                                 </DockPanel>
                             </DataTemplate>
@@ -57,33 +52,32 @@
                 </StackPanel>
             </Border>
 
-            <!-- Today's Tasks -->
+            <!-- Today -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <DockPanel Margin="0,0,0,8">
-                        <TextBlock Text="TODAY'S TASKS" Style="{StaticResource SectionHeader}" DockPanel.Dock="Left"/>
-                        <Button Content="+ Add" DockPanel.Dock="Right" Padding="10,2"
-                                Click="AddTask_Click" HorizontalAlignment="Right"/>
-                    </DockPanel>
+                    <TextBlock Text="TODAY" Style="{StaticResource SectionHeader}"/>
                     <ItemsControl x:Name="TodayList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel Margin="0,3">
+                                <DockPanel Margin="0,4">
                                     <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsCompleted}"
                                               Tag="{Binding InstanceId}"
                                               Checked="Task_Checked" Unchecked="Task_Unchecked"
-                                              VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                              VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
-                                               TextDecorations="{Binding Strike}"/>
+                                               TextDecorations="{Binding Strike}"
+                                               Foreground="{DynamicResource Theme.TextPrimary}"/>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding CategoryName}"
-                                               Foreground="#888" FontSize="11" Margin="8,0,0,0"
+                                               Foreground="{DynamicResource Theme.TextMuted}"
+                                               FontSize="12" Margin="10,0,0,0"
                                                VerticalAlignment="Center"/>
                                 </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="EmptyToday" Text="No tasks scheduled for today."
-                               Foreground="#999" Margin="0,6,0,0" Visibility="Collapsed"/>
+                    <TextBlock x:Name="EmptyToday" Text="No tasks scheduled for today. Enjoy the calm."
+                               Foreground="{DynamicResource Theme.TextMuted}" Margin="0,8,0,0"
+                               Visibility="Collapsed"/>
                 </StackPanel>
             </Border>
 
@@ -94,17 +88,20 @@
                     <ItemsControl x:Name="UpcomingList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <DockPanel Margin="0,3">
-                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center"/>
+                                <DockPanel Margin="0,4">
+                                    <TextBlock Text="{Binding Title}" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource Theme.TextPrimary}"/>
                                     <TextBlock DockPanel.Dock="Right" Text="{Binding DateLabel}"
-                                               Foreground="#888" FontSize="11" Margin="8,0,0,0"
+                                               Foreground="{DynamicResource Theme.TextMuted}"
+                                               FontSize="12" Margin="10,0,0,0"
                                                VerticalAlignment="Center"/>
                                 </DockPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock x:Name="EmptyUpcoming" Text="Nothing upcoming in the next 7 days."
-                               Foreground="#999" Margin="0,6,0,0" Visibility="Collapsed"/>
+                               Foreground="{DynamicResource Theme.TextMuted}" Margin="0,8,0,0"
+                               Visibility="Collapsed"/>
                 </StackPanel>
             </Border>
         </StackPanel>

@@ -5,28 +5,29 @@
         <!-- Header -->
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
             <TextBlock Text="Tasks" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <Button Content="+ Add Task" DockPanel.Dock="Right" Padding="12,6"
+            <Button Content="+ Add Task" DockPanel.Dock="Right"
+                    Style="{StaticResource BtnPrimary}"
                     Click="Add_Click" Margin="8,0,0,0"/>
         </DockPanel>
 
         <!-- Filter bar -->
-        <Border DockPanel.Dock="Top" Background="White" BorderBrush="#E0E0E0" BorderThickness="1"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
                 CornerRadius="6" Padding="10" Margin="0,0,0,12">
             <StackPanel>
                 <WrapPanel>
                     <StackPanel Margin="0,0,12,6">
-                        <TextBlock Text="Search" FontSize="11" Foreground="#666" Margin="0,0,0,2"/>
+                        <TextBlock Text="Search" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,2"/>
                         <TextBox x:Name="SearchBox" Width="160" Height="28"
                                  VerticalContentAlignment="Center" Padding="4,0"
                                  TextChanged="SearchBox_TextChanged"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,6">
-                        <TextBlock Text="Category" FontSize="11" Foreground="#666" Margin="0,0,0,2"/>
+                        <TextBlock Text="Category" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,2"/>
                         <ComboBox x:Name="FilterCategory" Width="130" Height="28"
                                   DisplayMemberPath="Name" SelectionChanged="Filter_Changed"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,6">
-                        <TextBlock Text="Priority" FontSize="11" Foreground="#666" Margin="0,0,0,2"/>
+                        <TextBlock Text="Priority" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,2"/>
                         <ComboBox x:Name="FilterPriority" Width="100" Height="28"
                                   SelectionChanged="Filter_Changed" SelectedIndex="0">
                             <ComboBoxItem Content="All"/>
@@ -37,7 +38,7 @@
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,6">
-                        <TextBlock Text="Type" FontSize="11" Foreground="#666" Margin="0,0,0,2"/>
+                        <TextBlock Text="Type" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,2"/>
                         <ComboBox x:Name="FilterType" Width="110" Height="28"
                                   SelectionChanged="Filter_Changed" SelectedIndex="0">
                             <ComboBoxItem Content="All types"/>
@@ -48,7 +49,7 @@
                         </ComboBox>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,6">
-                        <TextBlock Text="Tag" FontSize="11" Foreground="#666" Margin="0,0,0,2"/>
+                        <TextBlock Text="Tag" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,2"/>
                         <TextBox x:Name="FilterTag" Width="100" Height="28"
                                  VerticalContentAlignment="Center" Padding="4,0"
                                  TextChanged="SearchBox_TextChanged"/>
@@ -65,7 +66,7 @@
             </StackPanel>
         </Border>
 
-        <ListView x:Name="TaskList" BorderThickness="1" BorderBrush="#DDD"
+        <ListView x:Name="TaskList" BorderThickness="1" BorderBrush="{DynamicResource Theme.BorderSubtle}"
                   MouseDoubleClick="TaskList_DoubleClick">
             <ListView.View>
                 <GridView>

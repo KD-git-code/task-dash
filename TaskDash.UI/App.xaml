@@ -5,11 +5,47 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/SharedStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-            <!-- Simple styles -->
-            <SolidColorBrush x:Key="AccentBrush" Color="#0078D4"/>
-            <SolidColorBrush x:Key="BackgroundBrush" Color="#F3F3F3"/>
-            <SolidColorBrush x:Key="CardBrush" Color="White"/>
+
+            <!-- 
+                Theme brushes are injected at runtime by ThemeManager.
+                These placeholders prevent XAML parse errors before the manager runs
+                and also serve as the default (Midnight Indigo) until Initialize is called.
+            -->
+            <SolidColorBrush x:Key="Theme.Background" Color="#28282B"/>
+            <SolidColorBrush x:Key="Theme.Surface" Color="#323236"/>
+            <SolidColorBrush x:Key="Theme.SurfaceElevated" Color="#3A3A40"/>
+            <SolidColorBrush x:Key="Theme.SurfaceSunken" Color="#242428"/>
+            <SolidColorBrush x:Key="Theme.SidebarBackground" Color="#1E1E22"/>
+            <SolidColorBrush x:Key="Theme.Border" Color="#4A4A52"/>
+            <SolidColorBrush x:Key="Theme.BorderSubtle" Color="#3A3A42"/>
+            <SolidColorBrush x:Key="Theme.Divider" Color="#3A3A42"/>
+            <SolidColorBrush x:Key="Theme.TextPrimary" Color="#F4F4F5"/>
+            <SolidColorBrush x:Key="Theme.TextSecondary" Color="#C4C4CC"/>
+            <SolidColorBrush x:Key="Theme.TextMuted" Color="#8B8B96"/>
+            <SolidColorBrush x:Key="Theme.TextOnAccent" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Theme.TextOnSecondary" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Theme.TextOnSidebar" Color="#F4F4F5"/>
+            <SolidColorBrush x:Key="Theme.TextOnSidebarMuted" Color="#8B8B96"/>
+            <SolidColorBrush x:Key="Theme.Base" Color="#28282B"/>
+            <SolidColorBrush x:Key="Theme.Secondary" Color="#6366F1"/>
+            <SolidColorBrush x:Key="Theme.Accent" Color="#F43F5E"/>
+            <SolidColorBrush x:Key="Theme.SecondaryHover" Color="#818CF8"/>
+            <SolidColorBrush x:Key="Theme.AccentHover" Color="#FB7185"/>
+            <SolidColorBrush x:Key="Theme.NavActiveBackground" Color="#336366F1"/>
+            <SolidColorBrush x:Key="Theme.NavHoverBackground" Color="#1A6366F1"/>
+            <SolidColorBrush x:Key="Theme.Success" Color="#22C55E"/>
+            <SolidColorBrush x:Key="Theme.Warning" Color="#F59E0B"/>
+            <SolidColorBrush x:Key="Theme.Danger" Color="#F43F5E"/>
+            <SolidColorBrush x:Key="Theme.Info" Color="#6366F1"/>
+            <SolidColorBrush x:Key="Theme.ProgressTrack" Color="#3A3A42"/>
+
+            <!-- Back-compat aliases used by existing views -->
+            <SolidColorBrush x:Key="AccentBrush" Color="#F43F5E"/>
+            <SolidColorBrush x:Key="BackgroundBrush" Color="#28282B"/>
+            <SolidColorBrush x:Key="CardBrush" Color="#323236"/>
+            <SolidColorBrush x:Key="SecondaryBrush" Color="#6366F1"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

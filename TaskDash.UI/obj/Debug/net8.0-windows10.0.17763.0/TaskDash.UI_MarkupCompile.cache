@@ -1,20 +1,20 @@
 ﻿TaskDash.UI
-
+1.0.0.0
 
 winexe
 C#
 .cs
-C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\
+C:\Scripts\TaskDashfff\task-dash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\
 TaskDash.UI
 none
 false
-TRACE;DEBUG;NET;NET8_0;NETCOREAPP
-C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\App.xaml
-102030849265
+TRACE;DEBUG;NET;NET8_0;NETCOREAPP;WINDOWS;WINDOWS10_0_17763_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS10_0_17763_0_OR_GREATER;WINDOWS8_0_OR_GREATER;WINDOWS7_0_OR_GREATER
+C:\Scripts\TaskDashfff\task-dash\TaskDash.UI\App.xaml
+111462093082
 
-18-1924626680
-241358330967
-MainWindow.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\PlanningView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;Windows\RecurrenceScopeDialog.xaml;
+231439912300
+241-1115473215
+MainWindow.xaml;Themes\SharedStyles.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\PlanningView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;Windows\RecurrenceScopeDialog.xaml;
 
 False
 

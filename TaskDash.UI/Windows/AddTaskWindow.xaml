@@ -4,11 +4,11 @@
         Title="New Task" Height="720" Width="440"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
-        Background="#F5F5F5">
+        Background="{DynamicResource Theme.Background}">
     <DockPanel Margin="20">
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="Cancel" Width="90" Height="32" Margin="0,0,8,0" Click="Cancel_Click"/>
-            <Button x:Name="SaveButton" Content="Add" Width="90" Height="32" Background="#0078D4" Foreground="White"
+            <Button x:Name="SaveButton" Content="Add" Width="90" Height="32" Background="{DynamicResource Theme.Accent}" Foreground="{DynamicResource Theme.TextOnAccent}"
                     Click="Create_Click" IsDefault="True"/>
         </StackPanel>
 
@@ -26,7 +26,7 @@
                 </ComboBox>
 
                 <!-- Custom recurrence panel -->
-                <Border x:Name="RecurrencePanel" Background="White" BorderBrush="#DDD" BorderThickness="1"
+                <Border x:Name="RecurrencePanel" Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
                         CornerRadius="4" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
                     <StackPanel>
                         <TextBlock Text="Recurrence pattern" FontWeight="SemiBold" Margin="0,0,0,8"/>
@@ -102,7 +102,7 @@
                     <ComboBox x:Name="MinuteBox" Grid.Column="4" Height="30"/>
                 </Grid>
                 <TextBlock Text="Date · Hour · Minute (leave date empty for no deadline)"
-                           FontSize="11" Foreground="#888" Margin="0,0,0,12"/>
+                           FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,12"/>
 
                 <TextBlock Text="Reminder" FontWeight="SemiBold" Margin="0,0,0,4"/>
                 <ComboBox x:Name="ReminderBox" Height="30" Margin="0,0,0,12" SelectedIndex="0">
@@ -118,7 +118,7 @@
                 <ComboBox x:Name="DependsOnBox" Height="30" Margin="0,0,0,4"
                           DisplayMemberPath="Title" SelectedValuePath="Id"/>
                 <TextBlock Text="This task is blocked until the selected prerequisite is completed."
-                           FontSize="11" Foreground="#888" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                           FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,12" TextWrapping="Wrap"/>
 
                 <TextBlock Text="Tags (optional, comma-separated)" FontWeight="SemiBold" Margin="0,0,0,4"/>
                 <TextBox x:Name="TagsBox" Height="30" Padding="6,4" Margin="0,0,0,12"/>

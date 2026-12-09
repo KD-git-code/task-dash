@@ -86,24 +86,53 @@ public partial class MainWindow : Window
         }
     }
 
-    private void NavigateToToday() => ContentArea.Content = new TodayView();
+    private void SetActiveNav(string tag)
+    {
+        var buttons = new[] { NavToday, NavTasks, NavPlanning, NavCalendar, NavAnalytics, NavSettings };
+        foreach (var btn in buttons)
+        {
+            var isActive = string.Equals(btn.Tag as string, tag, StringComparison.OrdinalIgnoreCase);
+            btn.Style = (Style)FindResource(isActive ? "NavButtonActive" : "NavButton");
+        }
+    }
+
+    private void NavigateToToday()
+    {
+        ContentArea.Content = new TodayView();
+        SetActiveNav("Today");
+    }
 
     private void NavToday_Click(object sender, RoutedEventArgs e) => NavigateToToday();
 
     private void NavTasks_Click(object sender, RoutedEventArgs e)
-        => ContentArea.Content = new TasksView();
+    {
+        ContentArea.Content = new TasksView();
+        SetActiveNav("Tasks");
+    }
 
     private void NavPlanning_Click(object sender, RoutedEventArgs e)
-        => ContentArea.Content = new PlanningView();
+    {
+        ContentArea.Content = new PlanningView();
+        SetActiveNav("Planning");
+    }
 
     private void NavCalendar_Click(object sender, RoutedEventArgs e)
-        => ContentArea.Content = new CalendarView();
+    {
+        ContentArea.Content = new CalendarView();
+        SetActiveNav("Calendar");
+    }
 
     private void NavAnalytics_Click(object sender, RoutedEventArgs e)
-        => ContentArea.Content = new AnalyticsView();
+    {
+        ContentArea.Content = new AnalyticsView();
+        SetActiveNav("Analytics");
+    }
 
     private void NavSettings_Click(object sender, RoutedEventArgs e)
-        => ContentArea.Content = new SettingsView();
+    {
+        ContentArea.Content = new SettingsView();
+        SetActiveNav("Settings");
+    }
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
@@ -132,32 +161,38 @@ public partial class MainWindow : Window
                 case Key.D2:
                 case Key.NumPad2:
                     ContentArea.Content = new TasksView();
+                    SetActiveNav("Tasks");
                     e.Handled = true;
                     break;
                 case Key.D3:
                 case Key.NumPad3:
                     ContentArea.Content = new PlanningView();
+                    SetActiveNav("Planning");
                     e.Handled = true;
                     break;
                 case Key.D4:
                 case Key.NumPad4:
                     ContentArea.Content = new CalendarView();
+                    SetActiveNav("Calendar");
                     e.Handled = true;
                     break;
                 case Key.D5:
                 case Key.NumPad5:
                     ContentArea.Content = new AnalyticsView();
+                    SetActiveNav("Analytics");
                     e.Handled = true;
                     break;
                 case Key.D6:
                 case Key.NumPad6:
                     ContentArea.Content = new SettingsView();
+                    SetActiveNav("Settings");
                     e.Handled = true;
                     break;
                 case Key.F:
                 {
                     var tasksView = new TasksView();
                     ContentArea.Content = tasksView;
+                    SetActiveNav("Tasks");
                     tasksView.FocusSearchBox();
                     e.Handled = true;
                     break;

@@ -7,6 +7,7 @@ using TaskDash.Application.Interfaces;
 using TaskDash.Application.Services;
 using TaskDash.Infrastructure.Data;
 using TaskDash.UI.Services;
+using TaskDash.UI.Themes;
 
 namespace TaskDash.UI;
 
@@ -57,12 +58,24 @@ public partial class App : System.Windows.Application
             catch { }
         });
 
+        string? preferredTheme = null;
         using (var scope = Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<TaskDashDbContext>();
             db.Database.EnsureCreated();
             TryAddReminderColumns(db);
+
+            // Load preferred theme early so the first window paints correctly
+            try
+            {
+                var settings = scope.ServiceProvider.GetRequiredService<ISettingsService>();
+                var s = settings.GetAsync().GetAwaiter().GetResult();
+                preferredTheme = s.ThemeId;
+            }
+            catch { }
         }
+
+        ThemeManager.Initialize(preferredTheme);
 
         _reminderTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         _reminderTimer.Tick += async (_, _) => await CheckRemindersAsync();
@@ -121,6 +134,8 @@ CREATE TABLE IF NOT EXISTS AppSettings (
         }
         catch { }
 
+        // Theme support (added after initial schema)
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN ThemeId TEXT NOT NULL DEFAULT 'midnight-indigo'"); } catch { }
     }
     private async Task CheckRemindersAsync()
     {
@@ -164,11 +179,18 @@ CREATE TABLE IF NOT EXISTS AppSettings (
                     FontSize = 13
                 };
 
+                var surfaceBrush = Current.Resources["Theme.Surface"] as System.Windows.Media.Brush
+                                   ?? System.Windows.Media.Brushes.White;
+                var accentBrush = Current.Resources["Theme.Accent"] as System.Windows.Media.Brush
+                                  ?? new System.Windows.Media.SolidColorBrush(
+                                      System.Windows.Media.Color.FromRgb(0xF4, 0x3F, 0x5E));
+                var textBrush = Current.Resources["Theme.TextPrimary"] as System.Windows.Media.Brush;
+                if (textBrush != null) text.Foreground = textBrush;
+
                 var border = new Border
                 {
-                    Background = System.Windows.Media.Brushes.White,
-                    BorderBrush = new System.Windows.Media.SolidColorBrush(
-                        System.Windows.Media.Color.FromRgb(0x00, 0x78, 0xD4)),
+                    Background = surfaceBrush,
+                    BorderBrush = accentBrush,
                     BorderThickness = new Thickness(0, 0, 0, 3),
                     Child = text,
                     Effect = new System.Windows.Media.Effects.DropShadowEffect
