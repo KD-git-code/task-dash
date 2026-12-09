@@ -76,6 +76,14 @@ public partial class App : System.Windows.Application
         }
 
         ThemeManager.Initialize(preferredTheme);
+            try
+            {
+                using var scope2 = Services.CreateScope();
+                var settings2 = scope2.ServiceProvider.GetRequiredService<ISettingsService>();
+                var s2 = settings2.GetAsync().GetAwaiter().GetResult();
+                DensityManager.Apply(s2.UiDensity);
+            }
+            catch { DensityManager.Apply("comfortable"); }
 
         _reminderTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
         _reminderTimer.Tick += async (_, _) => await CheckRemindersAsync();
@@ -137,6 +145,8 @@ CREATE TABLE IF NOT EXISTS AppSettings (
         // Theme support (added after initial schema)
         try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN ThemeId TEXT NOT NULL DEFAULT 'midnight-indigo'"); } catch { }
         try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN CalendarExpandRecurring INTEGER NOT NULL DEFAULT 0"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN UiDensity TEXT NOT NULL DEFAULT 'comfortable'"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN UseMicaBackdrop INTEGER NOT NULL DEFAULT 1"); } catch { }
     }
     private async Task CheckRemindersAsync()
     {

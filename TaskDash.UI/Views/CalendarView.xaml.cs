@@ -16,14 +16,6 @@ public partial class CalendarView : UserControl
     private int _month;
 
     // Soft heatmap colours (past = green/red, future = faded accent)
-    private static readonly SolidColorBrush PastGreen1 = BrushFrom("#86EFAC");
-    private static readonly SolidColorBrush PastGreen2 = BrushFrom("#4ADE80");
-    private static readonly SolidColorBrush PastGreen3 = BrushFrom("#22C55E");
-    private static readonly SolidColorBrush PastGreen4 = BrushFrom("#16A34A");
-    private static readonly SolidColorBrush PastRed = BrushFrom("#FCA5A5");
-    private static readonly Color SplitRed = (Color)System.Windows.Media.ColorConverter.ConvertFromString("#F87171")!;
-    private static readonly Color SplitGreen = (Color)System.Windows.Media.ColorConverter.ConvertFromString("#4ADE80")!;
-
 
     public CalendarView()
     {
@@ -72,46 +64,53 @@ public partial class CalendarView : UserControl
 
         if (day.Date > today)
         {
-            // Future
             if (total <= 0)
                 return deepGray;
-            return FadedAccentBrush();
+            return FadedThemeBrush("Theme.Accent", 90);
         }
 
-        // Past or today
         if (total <= 0)
             return empty;
 
         if (completed >= total)
-            return PastGreenBrush(completed);
+            return ThemeSuccessIntensity(completed);
 
         if (completed == 0)
-            return PastRed;
+            return FadedThemeBrush("Theme.Danger", 160);
 
-        // Mixed: upper triangle soft red, lower triangle soft green
-        return DiagonalSplitBrush(SplitRed, SplitGreen);
+        var red = ThemeColor("Theme.Danger", Color.FromRgb(0xF8, 0x71, 0x71));
+        var green = ThemeColor("Theme.Success", Color.FromRgb(0x4A, 0xDE, 0x80));
+        return DiagonalSplitBrush(red, green);
     }
 
-    private static SolidColorBrush PastGreenBrush(int completed) => completed switch
+    private System.Windows.Media.Brush ThemeSuccessIntensity(int completed)
     {
-        1 => PastGreen1,
-        2 => PastGreen2,
-        3 => PastGreen3,
-        _ => PastGreen4
-    };
+        var c = ThemeColor("Theme.Success", Color.FromRgb(0x22, 0xC5, 0x5E));
+        byte a = completed switch
+        {
+            1 => 120,
+            2 => 160,
+            3 => 200,
+            _ => 230
+        };
+        return new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+    }
 
-    private System.Windows.Media.Brush FadedAccentBrush()
+    private System.Windows.Media.Brush FadedThemeBrush(string key, byte alpha)
+    {
+        var c = ThemeColor(key, Color.FromRgb(0xF4, 0x3F, 0x5E));
+        return new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+    }
+
+    private static Color ThemeColor(string key, Color fallback)
     {
         try
         {
-            if (System.Windows.Application.Current?.Resources["Theme.Accent"] is SolidColorBrush solid)
-            {
-                var c = solid.Color;
-                return new SolidColorBrush(Color.FromArgb(90, c.R, c.G, c.B)); // ~35% opacity
-            }
+            if (System.Windows.Application.Current?.Resources[key] is SolidColorBrush solid)
+                return solid.Color;
         }
         catch { }
-        return new SolidColorBrush(Color.FromArgb(90, 244, 63, 94));
+        return fallback;
     }
 
     private static System.Windows.Media.Brush DiagonalSplitBrush(Color upper, Color lower)

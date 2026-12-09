@@ -40,6 +40,9 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _lastBackupText = "Never";
     [ObservableProperty] private string _selectedThemeId = ThemeManager.DefaultThemeId;
     [ObservableProperty] private bool _calendarExpandRecurring;
+    [ObservableProperty] private string _uiDensity = DensityManager.Comfortable;
+    [ObservableProperty] private bool _useMicaBackdrop = true;
+    [ObservableProperty] private bool _isCompactDensity;
 
     public ObservableCollection<ThemeOptionVm> Themes { get; } = new();
 
@@ -81,6 +84,9 @@ public partial class SettingsViewModel : ViewModelBase
             ? ThemeManager.DefaultThemeId
             : s.ThemeId;
         CalendarExpandRecurring = s.CalendarExpandRecurring;
+        UiDensity = string.IsNullOrWhiteSpace(s.UiDensity) ? DensityManager.Comfortable : s.UiDensity;
+        IsCompactDensity = string.Equals(UiDensity, DensityManager.Compact, StringComparison.OrdinalIgnoreCase);
+        UseMicaBackdrop = s.UseMicaBackdrop;
 
         foreach (var t in Themes)
             t.IsSelected = t.Id == SelectedThemeId;
@@ -146,7 +152,19 @@ public partial class SettingsViewModel : ViewModelBase
         s.AutoBackupRetainCount = Math.Clamp(AutoBackupRetainCount, 1, 20);
         s.ThemeId = SelectedThemeId;
         s.CalendarExpandRecurring = CalendarExpandRecurring;
+        s.UiDensity = IsCompactDensity ? DensityManager.Compact : DensityManager.Comfortable;
+        s.UseMicaBackdrop = UseMicaBackdrop;
         await _settingsService.SaveAsync(s);
+        DensityManager.Apply(s.UiDensity);
+        try
+        {
+            if (System.Windows.Application.Current?.MainWindow is MainWindow mw)
+            {
+                var dark = !(ThemeManager.Current.Definition.IsLight);
+                WindowBackdrop.Apply(mw, s.UseMicaBackdrop, dark);
+            }
+        }
+        catch { }
         StatusMessage = "Settings saved.";
         AppEvents.RaiseDataChanged();
     }

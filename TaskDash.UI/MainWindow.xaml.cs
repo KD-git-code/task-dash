@@ -4,6 +4,9 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using TaskDash.UI.Views;
 using TaskDash.UI.Windows;
+using TaskDash.UI.Themes;
+using TaskDash.Application.Interfaces;
+using Microsoft.Extensions.DependencyInjection;
 using Forms = System.Windows.Forms;
 
 namespace TaskDash.UI;
@@ -71,6 +74,7 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
     {
+        ThemeManager.ThemeChanged -= OnThemeChanged;
         if (!_reallyExit)
         {
             e.Cancel = true;
@@ -133,6 +137,43 @@ public partial class MainWindow : Window
         ContentArea.Content = new SettingsView();
         SetActiveNav("Settings");
     }
+
+
+    private async void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var settings = App.Services.GetRequiredService<ISettingsService>();
+            var s = await settings.GetAsync();
+            var dark = !(ThemeManager.Current.Definition.IsLight);
+            WindowBackdrop.Apply(this, s.UseMicaBackdrop, dark);
+            ThemeManager.ThemeChanged += OnThemeChanged;
+        }
+        catch
+        {
+            WindowBackdrop.Apply(this, false, true);
+        }
+    }
+
+    private void OnThemeChanged(ThemePalette p)
+    {
+        try
+        {
+            var settings = App.Services.GetRequiredService<ISettingsService>();
+            var s = settings.GetAsync().GetAwaiter().GetResult();
+            WindowBackdrop.Apply(this, s.UseMicaBackdrop, !p.Definition.IsLight);
+        }
+        catch { }
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e)
+        => WindowState = WindowState.Minimized;
+
+    private void MaxRestore_Click(object sender, RoutedEventArgs e)
+        => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void Close_Click(object sender, RoutedEventArgs e)
+        => Close();
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

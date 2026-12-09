@@ -17,8 +17,8 @@ public static class ThemeManager
 
     public static event Action<ThemePalette>? ThemeChanged;
 
-    public static IReadOnlyList<ThemeDefinition> AllThemes { get; } =
-        ThemeCatalog.All.Select(t => new ThemeDefinition
+    public static IReadOnlyList<ThemeDefinition> AllThemes =>
+        ThemeRegistry.All.Select(t => new ThemeDefinition
         {
             Id = t.Id,
             DisplayName = t.DisplayName,
@@ -34,22 +34,29 @@ public static class ThemeManager
 
     public static void Initialize(string? preferredThemeId = null)
     {
-        var id = string.IsNullOrWhiteSpace(preferredThemeId) || ThemeCatalog.Get(preferredThemeId) is null
+        ThemeRegistry.EnsureLoaded();
+        var id = string.IsNullOrWhiteSpace(preferredThemeId) || ThemeRegistry.Get(preferredThemeId) is null
             ? DefaultThemeId
             : preferredThemeId!;
         ApplyTheme(id);
     }
 
+    /// <summary>Reload custom themes from disk and refresh the theme list consumers.</summary>
+    public static void ReloadRegistry()
+    {
+        ThemeRegistry.ReloadFromDisk();
+    }
+
     public static void SetTheme(string themeId)
     {
-        if (ThemeCatalog.Get(themeId) is null)
+        if (ThemeRegistry.Get(themeId) is null)
             throw new ArgumentException($"Unknown theme id: {themeId}", nameof(themeId));
         ApplyTheme(themeId);
     }
 
     public static ThemeDefinition? GetDefinition(string themeId)
     {
-        var t = ThemeCatalog.Get(themeId);
+        var t = ThemeRegistry.Get(themeId);
         if (t is null) return null;
         return new ThemeDefinition
         {
@@ -65,7 +72,7 @@ public static class ThemeManager
 
     private static void ApplyTheme(string themeId)
     {
-        var info = ThemeCatalog.Get(themeId)!;
+        var info = ThemeRegistry.Get(themeId)!;
         var def = new ThemeDefinition
         {
             Id = info.Id,
@@ -91,6 +98,7 @@ public static class ThemeManager
         var accent = Parse(def.AccentHex);
 
         bool light = def.IsLight;
+        bool highContrast = string.Equals(def.Id, "high-contrast", StringComparison.OrdinalIgnoreCase);
 
         Color background, surface, surfaceElevated, surfaceSunken, sidebarBg;
         Color border, borderSubtle, divider;
@@ -142,6 +150,22 @@ public static class ThemeManager
 
         var textOnSecondary = GetContrastingText(secondary);
         var textOnAccent = GetContrastingText(accent);
+
+        if (highContrast)
+        {
+            border = Parse("#FFFFFF");
+            borderSubtle = Parse("#FFFFFF");
+            textPrimary = Parse("#FFFFFF");
+            textSecondary = Parse("#FFFFFF");
+            textMuted = Parse("#FFFFFF");
+            textOnSidebar = Parse("#FFFFFF");
+            textOnSidebarMuted = Parse("#CCCCCC");
+            surface = Parse("#000000");
+            surfaceElevated = Parse("#0A0A0A");
+            surfaceSunken = Parse("#000000");
+            sidebarBg = Parse("#000000");
+            background = Parse("#000000");
+        }
 
         var success = light ? Parse("#16A34A") : Parse("#22C55E");
         var warning = light ? Parse("#D97706") : Parse("#F59E0B");

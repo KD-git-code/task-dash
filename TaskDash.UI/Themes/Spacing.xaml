@@ -1,0 +1,18 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- Defaults = comfortable; DensityManager overwrites at runtime -->
+    <sys:Double x:Key="Space.XS">4</sys:Double>
+    <sys:Double x:Key="Space.SM">8</sys:Double>
+    <sys:Double x:Key="Space.MD">12</sys:Double>
+    <sys:Double x:Key="Space.LG">16</sys:Double>
+    <sys:Double x:Key="Space.XL">24</sys:Double>
+    <sys:Double x:Key="Space.XXL">32</sys:Double>
+    <sys:Double x:Key="Radius.Control">8</sys:Double>
+    <sys:Double x:Key="Radius.Card">12</sys:Double>
+    <sys:Double x:Key="Radius.Overlay">14</sys:Double>
+    <sys:Double x:Key="Density.RowHeight">40</sys:Double>
+    <sys:Double x:Key="Density.ControlHeight">34</sys:Double>
+    <sys:Double x:Key="Density.NavItemHeight">42</sys:Double>
+    <sys:Double x:Key="Density.ContentPadding">20</sys:Double>
+</ResourceDictionary>

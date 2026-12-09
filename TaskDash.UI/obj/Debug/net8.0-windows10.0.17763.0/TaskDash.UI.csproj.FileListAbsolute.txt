@@ -137,7 +137,10 @@ C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\bin\Debug\net8.0-windows10.0.17763.0
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\bin\Debug\net8.0-windows10.0.17763.0\TaskDash.Core.pdb
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\TaskDash.UI.csproj.AssemblyReference.cache
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\MainWindow.baml
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\Themes\Icons.baml
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\Themes\SharedStyles.baml
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\Themes\Spacing.baml
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\Themes\Typography.baml
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\Views\AnalyticsView.baml
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\Views\CalendarView.baml
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.UI\obj\Debug\net8.0-windows10.0.17763.0\Views\PlanningView.baml

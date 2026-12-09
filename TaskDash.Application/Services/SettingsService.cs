@@ -22,6 +22,8 @@ public class SettingsService : ISettingsService
             // Guard against null ThemeId from older DBs / partial migrations
             if (string.IsNullOrWhiteSpace(s.ThemeId))
                 s.ThemeId = "midnight-indigo";
+            if (string.IsNullOrWhiteSpace(s.UiDensity))
+                s.UiDensity = "comfortable";
             return s;
         }
 
@@ -52,6 +54,8 @@ public class SettingsService : ISettingsService
                 ? "midnight-indigo"
                 : settings.ThemeId;
             existing.CalendarExpandRecurring = settings.CalendarExpandRecurring;
+            existing.UiDensity = string.IsNullOrWhiteSpace(settings.UiDensity) ? "comfortable" : settings.UiDensity;
+            existing.UseMicaBackdrop = settings.UseMicaBackdrop;
         }
         await _db.SaveChangesAsync();
     }
