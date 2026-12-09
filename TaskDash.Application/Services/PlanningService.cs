@@ -21,18 +21,26 @@ public class PlanningService : IPlanningService
         var start = new DateTime(year, month, 1);
         var end = start.AddMonths(1).AddDays(-1);
 
-        await _taskService.EnsureInstancesAroundTodayAsync(
-            daysBack: Math.Max(0, (DateTime.Today - start).Days) + 2,
-            daysForward: Math.Max(0, (end - DateTime.Today).Days) + 2);
+        var expand = false;
+        try
+        {
+            var settings = await _db.AppSettings.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == TaskDash.Domain.Entities.AppSettings.DefaultId);
+            expand = settings?.CalendarExpandRecurring ?? false;
+        }
+        catch { /* older DBs */ }
+
+        await _taskService.EnsureInstancesForMonthAsync(year, month, expand);
 
         return await _db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
-            .Where(i => i.ScheduledDate.Date >= start.Date
+            .Where(i => i.Task != null
+                        && i.ScheduledDate.Date >= start.Date
                         && i.ScheduledDate.Date <= end.Date
-                        && !i.Task.IsArchived)
+                        && !i.Task!.IsArchived)
             .OrderBy(i => i.ScheduledDate)
-            .ThenBy(i => i.Task.Title)
+            .ThenBy(i => i.Task!.Title)
             .ToListAsync();
     }
 
@@ -52,11 +60,12 @@ public class PlanningService : IPlanningService
         return await _db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
-            .Where(i => i.ScheduledDate.Date >= start
+            .Where(i => i.Task != null
+                        && i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
-                        && !i.Task.IsArchived)
+                        && !i.Task!.IsArchived)
             .OrderBy(i => i.ScheduledDate)
-            .ThenBy(i => i.Task.Title)
+            .ThenBy(i => i.Task!.Title)
             .ToListAsync();
     }
 }

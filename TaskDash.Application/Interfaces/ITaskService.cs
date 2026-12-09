@@ -24,6 +24,7 @@ public interface ITaskService
     Task RefreshOverdueStatusesAsync();
 
     Task EnsureInstancesAroundTodayAsync(int daysBack = 14, int daysForward = 30);
+    Task EnsureInstancesForMonthAsync(int year, int month, bool expandRecurring = false);
     Task<IEnumerable<Category>> GetCategoriesAsync();
 
     Task<IEnumerable<TaskItem>> SearchTasksAsync(string query, bool includeArchived = false);

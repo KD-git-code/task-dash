@@ -32,7 +32,7 @@
         </UniformGrid>
 
         <TextBlock DockPanel.Dock="Bottom" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,8,0,0"
-                   Text="Double-click a day to see completed and incomplete tasks."/>
+                   Text="Past: green = done, red = missed, split = partial. Future: soft accent = scheduled. Double-click a day for details."/>
 
         <UniformGrid x:Name="MonthGrid" Rows="6" Columns="7"/>
     </DockPanel>

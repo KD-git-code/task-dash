@@ -15,15 +15,15 @@ public partial class CalendarView : UserControl
     private int _year;
     private int _month;
 
-    // GitHub-style greens (activity intensity by completed count)
-    private static readonly SolidColorBrush Level0 = BrushFrom("#EBEDF0"); // none
-    private static readonly SolidColorBrush Level1 = BrushFrom("#9BE9A8"); // low
-    private static readonly SolidColorBrush Level2 = BrushFrom("#40C463"); // moderate
-    private static readonly SolidColorBrush Level3 = BrushFrom("#30A14E"); // high
-    private static readonly SolidColorBrush Level4 = BrushFrom("#216E39"); // very high
-    // Incomplete / poor day (had tasks but low completion)
-    private static readonly SolidColorBrush LevelMiss = BrushFrom("#F0C0A0");
-    // Outside-month / today border pulled from theme at render time (see ThemeBrush)
+    // Soft heatmap colours (past = green/red, future = faded accent)
+    private static readonly SolidColorBrush PastGreen1 = BrushFrom("#86EFAC");
+    private static readonly SolidColorBrush PastGreen2 = BrushFrom("#4ADE80");
+    private static readonly SolidColorBrush PastGreen3 = BrushFrom("#22C55E");
+    private static readonly SolidColorBrush PastGreen4 = BrushFrom("#16A34A");
+    private static readonly SolidColorBrush PastRed = BrushFrom("#FCA5A5");
+    private static readonly Color SplitRed = (Color)System.Windows.Media.ColorConverter.ConvertFromString("#F87171")!;
+    private static readonly Color SplitGreen = (Color)System.Windows.Media.ColorConverter.ConvertFromString("#4ADE80")!;
+
 
     public CalendarView()
     {
@@ -59,37 +59,92 @@ public partial class CalendarView : UserControl
     }
 
     /// <summary>
-    /// GitHub-style intensity based on how many tasks were completed that day.
-    /// Days with scheduled tasks but near-zero completion get a muted warning tint.
+    /// Day cell background by time relative to today + completion mix.
+    /// Past: all done → green intensity; partial → diagonal red/green; none done → soft red.
+    /// Today: same evaluation as past (live progress).
+    /// Future: faded accent if any tasks, deep gray if empty.
     /// </summary>
-    private static SolidColorBrush HeatBrush(int total, int completed)
+    private System.Windows.Media.Brush CellBackground(DateTime day, int total, int completed)
     {
-        if (total <= 0)
-            return Level0;
+        var today = DateTime.Today;
+        var empty = ThemeBrush("Theme.SurfaceSunken", BrushFrom("#1F2937"));
+        var deepGray = ThemeBrush("Theme.Background", BrushFrom("#111827"));
 
-        var rate = completed * 100.0 / total;
-
-        // Scheduled work but almost nothing finished → warning tint
-        if (completed == 0 || rate < 25)
-            return LevelMiss;
-
-        // Intensity by completed count (like GitHub contribution squares)
-        return completed switch
+        if (day.Date > today)
         {
-            1 => Level1,
-            2 => Level2,
-            3 => Level3,
-            _ => Level4 // 4+
+            // Future
+            if (total <= 0)
+                return deepGray;
+            return FadedAccentBrush();
+        }
+
+        // Past or today
+        if (total <= 0)
+            return empty;
+
+        if (completed >= total)
+            return PastGreenBrush(completed);
+
+        if (completed == 0)
+            return PastRed;
+
+        // Mixed: upper triangle soft red, lower triangle soft green
+        return DiagonalSplitBrush(SplitRed, SplitGreen);
+    }
+
+    private static SolidColorBrush PastGreenBrush(int completed) => completed switch
+    {
+        1 => PastGreen1,
+        2 => PastGreen2,
+        3 => PastGreen3,
+        _ => PastGreen4
+    };
+
+    private System.Windows.Media.Brush FadedAccentBrush()
+    {
+        try
+        {
+            if (System.Windows.Application.Current?.Resources["Theme.Accent"] is SolidColorBrush solid)
+            {
+                var c = solid.Color;
+                return new SolidColorBrush(Color.FromArgb(90, c.R, c.G, c.B)); // ~35% opacity
+            }
+        }
+        catch { }
+        return new SolidColorBrush(Color.FromArgb(90, 244, 63, 94));
+    }
+
+    private static System.Windows.Media.Brush DiagonalSplitBrush(Color upper, Color lower)
+    {
+        // Upper-left triangle = upper colour, lower-right = lower colour (TL→BR diagonal)
+        var group = new DrawingGroup();
+        group.Children.Add(new GeometryDrawing(
+            new SolidColorBrush(upper), null,
+            Geometry.Parse("M0,0 L1,0 L0,1 Z")));
+        group.Children.Add(new GeometryDrawing(
+            new SolidColorBrush(lower), null,
+            Geometry.Parse("M1,0 L1,1 L0,1 Z")));
+        return new DrawingBrush(group)
+        {
+            Stretch = Stretch.Fill,
+            TileMode = TileMode.None,
+            Viewport = new Rect(0, 0, 1, 1),
+            ViewportUnits = BrushMappingMode.RelativeToBoundingBox,
+            Viewbox = new Rect(0, 0, 1, 1),
+            ViewboxUnits = BrushMappingMode.RelativeToBoundingBox
         };
     }
 
-    private static bool UseLightText(int total, int completed)
+    private static bool UseLightText(DateTime day, int total, int completed)
     {
+        if (day.Date > DateTime.Today)
+            return total > 0; // faded accent is mid-tone; prefer light text
         if (total <= 0) return false;
-        if (completed == 0) return false;
-        // Dark greens need white text
-        return completed >= 3;
+        if (completed >= total && completed >= 3) return true;
+        if (completed == 0) return false; // soft red → dark text
+        return false; // split / mid greens → dark text
     }
+
 
     private async Task LoadMonthAsync()
     {
@@ -130,7 +185,7 @@ public partial class CalendarView : UserControl
             int completed = dayInstances.Count(x => x.Status == CompletionStatus.Completed);
             int total = dayInstances.Count;
 
-            cell.Background = HeatBrush(total, completed);
+            cell.Background = CellBackground(day, total, completed);
 
             if (day == DateTime.Today)
             {
@@ -138,8 +193,10 @@ public partial class CalendarView : UserControl
                 cell.BorderThickness = new Thickness(2);
             }
 
-            var lightText = UseLightText(total, completed);
-            var textBrush = lightText ? Brushes.White : Brushes.Black;
+            var lightText = UseLightText(day, total, completed);
+            var textBrush = lightText
+                ? Brushes.White
+                : (System.Windows.Media.Brush)ThemeBrush("Theme.TextPrimary", Brushes.White);
 
             var panel = new StackPanel();
             panel.Children.Add(new TextBlock

@@ -10,4 +10,6 @@ public class Category
     public string? Color { get; set; }
     public int SortOrder { get; set; }
     public ICollection<TaskItem> Tasks { get; set; } = new List<TaskItem>();
+
+    public override string ToString() => Name;
 }

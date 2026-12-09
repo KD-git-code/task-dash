@@ -1,10 +1,5 @@
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\.msCoverageSourceRootsMapping_TaskDash.Tests
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\CoverletSourceRootsMapping_TaskDash.Tests
-C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.csproj.AssemblyReference.cache
-C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.GeneratedMSBuildEditorConfig.editorconfig
-C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.AssemblyInfoInputs.cache
-C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.AssemblyInfo.cs
-C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.csproj.CoreCompileInputs.cache
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\testhost.dll
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\testhost.exe
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\xunit.runner.visualstudio.testadapter.dll
@@ -137,6 +132,11 @@ C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\TaskDash.Infrast
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\TaskDash.Application.pdb
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\TaskDash.Domain.pdb
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\bin\Debug\net8.0\TaskDash.Infrastructure.pdb
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.csproj.AssemblyReference.cache
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.GeneratedMSBuildEditorConfig.editorconfig
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.AssemblyInfoInputs.cache
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.AssemblyInfo.cs
+C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.csproj.CoreCompileInputs.cache
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.FC0BBDE2.Up2Date
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\TaskDash.Tests.dll
 C:\Scripts\TaskDashfff\TaskDash\TaskDash.Tests\obj\Debug\net8.0\refint\TaskDash.Tests.dll

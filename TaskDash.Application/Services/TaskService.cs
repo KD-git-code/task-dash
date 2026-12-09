@@ -42,6 +42,14 @@ public class TaskService : ITaskService
             task.Id = Guid.NewGuid();
 
         task.CreatedAt = DateTime.Now;
+        // Recurring/daily series must not materialise before the user created them
+        if (task.Type is TaskType.Daily or TaskType.CustomRecurring)
+        {
+            if (!task.StartDate.HasValue)
+                task.StartDate = DateTime.Today;
+            else
+                task.StartDate = task.StartDate.Value.Date;
+        }
 
         if (task.Type == TaskType.CustomRecurring && task.Recurrence != null)
         {
@@ -51,13 +59,32 @@ public class TaskService : ITaskService
         _db.Tasks.Add(task);
         await _db.SaveChangesAsync();
 
-        // Generate instances: cover past deadline if needed, plus near future
-        var genFrom = DateTime.Today.AddDays(-30);
-        if (task.Deadline.HasValue && task.Deadline.Value.Date < genFrom)
-            genFrom = task.Deadline.Value.Date;
-        await _recurrence.GenerateInstancesAsync(task, genFrom, DateTime.Today.AddDays(30));
+        // Horizon: one-time may need past deadline; recurring only from series start through near future
+        DateTime genFrom;
+        DateTime genTo = DateTime.Today.AddDays(30);
+        if (task.Type is TaskType.Daily or TaskType.CustomRecurring)
+        {
+            genFrom = task.StartDate?.Date ?? task.CreatedAt.Date;
+            // Prefer current week for initial materialisation (calendar expands as needed)
+            var weekStart = StartOfWeekMonday(DateTime.Today);
+            if (genFrom < weekStart) genFrom = weekStart;
+        }
+        else
+        {
+            genFrom = DateTime.Today.AddDays(-30);
+            if (task.Deadline.HasValue && task.Deadline.Value.Date < genFrom)
+                genFrom = task.Deadline.Value.Date;
+        }
+        await _recurrence.GenerateInstancesAsync(task, genFrom, genTo);
 
         return task;
+    }
+
+    private static DateTime StartOfWeekMonday(DateTime day)
+    {
+        var d = day.Date;
+        int diff = ((int)d.DayOfWeek + 6) % 7;
+        return d.AddDays(-diff);
     }
 
     public async Task UpdateTaskAsync(TaskItem task)
@@ -78,6 +105,7 @@ public class TaskService : ITaskService
         existing.Deadline = task.Deadline;
         existing.Notes = task.Notes;
         existing.IsArchived = task.IsArchived;
+        existing.EstimatedMinutes = task.EstimatedMinutes;
 
         // Replace reminders
         if (existing.Reminders.Count > 0)
@@ -157,7 +185,20 @@ public class TaskService : ITaskService
             _db.TaskInstances.RemoveRange(toRemove);
 
         await _db.SaveChangesAsync();
-        await _recurrence.GenerateInstancesAsync(tracked, today.AddDays(-7), horizon);
+
+        DateTime genFrom;
+        DateTime genTo = horizon;
+        if (tracked.Type is TaskType.Daily or TaskType.CustomRecurring)
+        {
+            var seriesStart = tracked.StartDate?.Date ?? tracked.CreatedAt.Date;
+            var weekStart = StartOfWeekMonday(today);
+            genFrom = seriesStart > weekStart ? seriesStart : weekStart;
+        }
+        else
+        {
+            genFrom = today.AddDays(-7);
+        }
+        await _recurrence.GenerateInstancesAsync(tracked, genFrom, genTo);
     }
 
     public async Task DeleteTaskAsync(Guid id)
@@ -194,15 +235,33 @@ public class TaskService : ITaskService
     public async Task<IEnumerable<TaskInstance>> GetOverdueInstancesAsync()
     {
         var today = DateTime.Today;
-        return await _db.TaskInstances
+        var weekStart = StartOfWeekMonday(today);
+
+        var items = await _db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
-            .Where(i => i.ScheduledDate.Date < today
+            .Where(i => i.Task != null
+                        && i.ScheduledDate.Date < today
                         && i.Status != CompletionStatus.Completed
                         && i.Status != CompletionStatus.Skipped
-                        && !i.Task.IsArchived)
+                        && !i.Task!.IsArchived)
             .OrderBy(i => i.ScheduledDate)
             .ToListAsync();
+
+        // One-time: all past incomplete. Daily/recurring: only within the current week
+        // and never before the series start (creation / StartDate).
+        return items.Where(i =>
+        {
+            var task = i.Task!;
+            var seriesStart = task.StartDate?.Date ?? task.CreatedAt.Date;
+            if (i.ScheduledDate.Date < seriesStart)
+                return false;
+
+            if (task.Type is TaskType.Daily or TaskType.CustomRecurring)
+                return i.ScheduledDate.Date >= weekStart;
+
+            return true; // one-time
+        });
     }
 
     public async Task<IEnumerable<TaskInstance>> GetUpcomingInstancesAsync(int daysAhead = 7)
@@ -273,11 +332,77 @@ public class TaskService : ITaskService
             .Where(t => !t.IsArchived)
             .ToListAsync();
 
-        var from = DateTime.Today.AddDays(-daysBack);
-        var to = DateTime.Today.AddDays(daysForward);
+        var today = DateTime.Today;
+        var weekStart = StartOfWeekMonday(today);
+        var weekEnd = weekStart.AddDays(6);
 
         foreach (var task in tasks)
+        {
+            DateTime from;
+            DateTime to;
+            if (task.Type is TaskType.Daily or TaskType.CustomRecurring)
+            {
+                // Dashboard / planning: only materialise the current week, and never
+                // before the series start date.
+                var seriesStart = task.StartDate?.Date ?? task.CreatedAt.Date;
+                from = seriesStart > weekStart ? seriesStart : weekStart;
+                to = weekEnd.AddDays(Math.Max(0, daysForward - 7)); // slight forward buffer
+                if (to < from) to = from;
+            }
+            else
+            {
+                from = today.AddDays(-daysBack);
+                to = today.AddDays(daysForward);
+            }
+
             await _recurrence.GenerateInstancesAsync(task, from, to);
+        }
+
+        await RefreshOverdueStatusesAsync();
+    }
+
+    /// <summary>
+    /// Materialise instances for a calendar month. When <paramref name="expandRecurring"/>
+    /// is false, recurring tasks only get that month (clamped to series start).
+    /// When true, generate a wide historical/future window for recurring tasks.
+    /// </summary>
+    public async Task EnsureInstancesForMonthAsync(int year, int month, bool expandRecurring = false)
+    {
+        var tasks = await _db.Tasks
+            .Include(t => t.Recurrence)
+            .Where(t => !t.IsArchived)
+            .ToListAsync();
+
+        var monthStart = new DateTime(year, month, 1);
+        var monthEnd = monthStart.AddMonths(1).AddDays(-1);
+
+        foreach (var task in tasks)
+        {
+            DateTime from;
+            DateTime to;
+            if (task.Type is TaskType.Daily or TaskType.CustomRecurring)
+            {
+                var seriesStart = task.StartDate?.Date ?? task.CreatedAt.Date;
+                if (expandRecurring)
+                {
+                    from = seriesStart;
+                    to = monthEnd.AddMonths(12);
+                }
+                else
+                {
+                    from = seriesStart > monthStart ? seriesStart : monthStart;
+                    to = monthEnd;
+                }
+            }
+            else
+            {
+                from = monthStart.AddDays(-7);
+                to = monthEnd.AddDays(7);
+            }
+
+            if (to >= from)
+                await _recurrence.GenerateInstancesAsync(task, from, to);
+        }
 
         await RefreshOverdueStatusesAsync();
     }
@@ -486,6 +611,7 @@ public class TaskService : ITaskService
                     StartDate = splitDate,
                     Deadline = updatedDefinition.Deadline,
                     Notes = updatedDefinition.Notes,
+                    EstimatedMinutes = updatedDefinition.EstimatedMinutes,
                     IsArchived = false
                 };
                 if (updatedDefinition.Type == TaskType.CustomRecurring && updatedDefinition.Recurrence != null)
@@ -525,6 +651,10 @@ public class TaskService : ITaskService
                 task.StartDate = updatedDefinition.StartDate ?? task.StartDate;
                 task.Deadline = updatedDefinition.Deadline;
                 task.Notes = updatedDefinition.Notes;
+                task.EstimatedMinutes = updatedDefinition.EstimatedMinutes;
+                // Ensure EF tracks scalar change (some SQLite paths skip unmodified nulls)
+                _db.Entry(task).Property(x => x.EstimatedMinutes).IsModified = true;
+                _db.Entry(task).Property(x => x.Title).IsModified = true;
 
                 if (updatedDefinition.Type == TaskType.CustomRecurring && updatedDefinition.Recurrence != null)
                 {

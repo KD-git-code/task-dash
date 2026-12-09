@@ -27,4 +27,11 @@ public class AppSettings
     /// Selected UI colour theme id (see ThemeManager). Defaults to "midnight-indigo".
     /// </summary>
     public string ThemeId { get; set; } = "midnight-indigo";
+
+    /// <summary>
+    /// When true, calendar may generate recurring/daily instances far outside the
+    /// visible month (historical + long future). When false (default), calendar
+    /// only materialises the viewed month.
+    /// </summary>
+    public bool CalendarExpandRecurring { get; set; }
 }

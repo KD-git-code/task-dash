@@ -27,6 +27,8 @@ public class TaskItem
     public ICollection<Reminder> Reminders { get; set; } = new List<Reminder>();
     public ICollection<TaskDependency> Dependencies { get; set; } = new List<TaskDependency>();
     public ICollection<TaskDependency> Dependents { get; set; } = new List<TaskDependency>();
+
+    public override string ToString() => Title;
 }
 
 public enum TaskType

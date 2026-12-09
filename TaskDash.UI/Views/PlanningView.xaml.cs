@@ -52,11 +52,12 @@ public partial class PlanningView : System.Windows.Controls.UserControl
             list ??= new List<TaskInstance>();
 
             var items = list
-                .OrderBy(x => x.Task.Deadline?.TimeOfDay ?? TimeSpan.FromHours(21))
-                .ThenBy(x => x.Task.Title)
+                .Where(x => x.Task != null)
+                .OrderBy(x => x.Task!.Deadline?.TimeOfDay ?? TimeSpan.FromHours(21))
+                .ThenBy(x => x.Task!.Title)
                 .Select(x => new PlanItem
                 {
-                    Title = x.Task.Title,
+                    Title = x.Task!.Title,
                     TimeLabel = x.Task.Deadline.HasValue
                         ? x.Task.Deadline.Value.ToString("HH:mm")
                         : "—",

@@ -51,6 +51,7 @@ public class SettingsService : ISettingsService
             existing.ThemeId = string.IsNullOrWhiteSpace(settings.ThemeId)
                 ? "midnight-indigo"
                 : settings.ThemeId;
+            existing.CalendarExpandRecurring = settings.CalendarExpandRecurring;
         }
         await _db.SaveChangesAsync();
     }

@@ -60,7 +60,7 @@
                         <CheckBox x:Name="FilterOverdue" Content="Overdue only"
                                   Checked="Filter_Changed" Unchecked="Filter_Changed"/>
                     </StackPanel>
-                    <Button Content="Clear filters" Padding="10,4" Margin="0,0,0,6"
+                    <Button Content="Clear filters" Style="{StaticResource BtnGhost}" Margin="0,0,0,6"
                             VerticalAlignment="Bottom" Click="ClearFilters_Click"/>
                 </WrapPanel>
             </StackPanel>
@@ -70,23 +70,27 @@
                   MouseDoubleClick="TaskList_DoubleClick">
             <ListView.View>
                 <GridView>
-                    <GridViewColumn Header="Title" Width="200" DisplayMemberBinding="{Binding Title}"/>
-                    <GridViewColumn Header="Type" Width="80" DisplayMemberBinding="{Binding TypeLabel}"/>
-                    <GridViewColumn Header="Category" Width="100" DisplayMemberBinding="{Binding CategoryName}"/>
-                    <GridViewColumn Header="Priority" Width="70" DisplayMemberBinding="{Binding PriorityLabel}"/>
-                    <GridViewColumn Header="Deadline" Width="100" DisplayMemberBinding="{Binding DeadlineLabel}"/>
-                    <GridViewColumn Header="Status" Width="80" DisplayMemberBinding="{Binding StatusLabel}"/>
-                    <GridViewColumn Header="" Width="220">
+                    <GridViewColumn Header="Title" Width="240" DisplayMemberBinding="{Binding Title}"/>
+                    <GridViewColumn Header="Type" Width="100" DisplayMemberBinding="{Binding TypeLabel}"/>
+                    <GridViewColumn Header="Category" Width="110" DisplayMemberBinding="{Binding CategoryName}"/>
+                    <GridViewColumn Header="Priority" Width="80" DisplayMemberBinding="{Binding PriorityLabel}"/>
+                    <GridViewColumn Header="Deadline" Width="110" DisplayMemberBinding="{Binding DeadlineLabel}"/>
+                    <GridViewColumn Header="Status" Width="90" DisplayMemberBinding="{Binding StatusLabel}"/>
+                    <GridViewColumn Header="" Width="260">
                         <GridViewColumn.CellTemplate>
                             <DataTemplate>
-                                <StackPanel Orientation="Horizontal">
-                                    <Button Content="Edit" Tag="{Binding Id}" Padding="8,2" Margin="0,0,4,0"
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                    <Button Content="Edit" Tag="{Binding Id}"
+                                            Style="{StaticResource BtnRowEdit}"
                                             Click="Edit_Click"/>
-                                    <Button Content="Archive" Tag="{Binding Id}" Padding="8,2" Margin="0,0,4,0"
+                                    <Button Content="Archive" Tag="{Binding Id}"
+                                            Style="{StaticResource BtnRowArchive}"
                                             Visibility="{Binding ArchiveVisibility}" Click="Archive_Click"/>
-                                    <Button Content="Restore" Tag="{Binding Id}" Padding="8,2" Margin="0,0,4,0"
+                                    <Button Content="Restore" Tag="{Binding Id}"
+                                            Style="{StaticResource BtnRowRestore}"
                                             Visibility="{Binding RestoreVisibility}" Click="Restore_Click"/>
-                                    <Button Content="Delete" Tag="{Binding Id}" Padding="8,2"
+                                    <Button Content="Delete" Tag="{Binding Id}"
+                                            Style="{StaticResource BtnRowDelete}"
                                             Click="Delete_Click"/>
                                 </StackPanel>
                             </DataTemplate>

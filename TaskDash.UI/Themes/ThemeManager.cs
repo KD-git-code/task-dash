@@ -145,8 +145,8 @@ public static class ThemeManager
 
         var success = light ? Parse("#16A34A") : Parse("#22C55E");
         var warning = light ? Parse("#D97706") : Parse("#F59E0B");
-        var danger = light ? Parse("#DC2626") : Parse("#F43F5E");
-        var info = secondary;
+        var danger  = light ? Parse("#DC2626") : Parse("#F43F5E");
+        var info    = secondary;
 
         return new ThemePalette
         {

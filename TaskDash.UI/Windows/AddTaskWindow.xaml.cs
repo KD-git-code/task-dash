@@ -44,6 +44,8 @@ public partial class AddTaskWindow : Window
     private async Task LoadAsync()
     {
         var cats = (await _taskService.GetCategoriesAsync()).ToList();
+        CategoryBox.DisplayMemberPath = "Name";
+        CategoryBox.SelectedValuePath = "Id";
         CategoryBox.ItemsSource = cats;
 
         // Dependency candidates: all active tasks except the one being edited
@@ -52,6 +54,8 @@ public partial class AddTaskWindow : Window
             active = active.Where(t => t.Id != _editing.Id).ToList();
         var depItems = new List<TaskItem> { new TaskItem { Id = Guid.Empty, Title = "(none)" } };
         depItems.AddRange(active.OrderBy(t => t.Title));
+        DependsOnBox.DisplayMemberPath = "Title";
+        DependsOnBox.SelectedValuePath = "Id";
         DependsOnBox.ItemsSource = depItems;
         DependsOnBox.SelectedIndex = 0;
 
@@ -271,8 +275,19 @@ public partial class AddTaskWindow : Window
         foreach (var p in existing)
             await _taskService.RemoveDependencyAsync(taskId, p.Id);
 
-        if (DependsOnBox.SelectedValue is Guid depId && depId != Guid.Empty)
-            await _taskService.AddDependencyAsync(taskId, depId);
+        var depId = GetSelectedGuid(DependsOnBox);
+        if (depId.HasValue && depId.Value != Guid.Empty)
+            await _taskService.AddDependencyAsync(taskId, depId.Value);
+    }
+
+
+    private static Guid? GetSelectedGuid(System.Windows.Controls.Primitives.Selector box)
+    {
+        var v = box.SelectedValue;
+        if (v is Guid g && g != Guid.Empty) return g;
+        if (v != null && Guid.TryParse(v.ToString(), out var parsed) && parsed != Guid.Empty)
+            return parsed;
+        return null;
     }
 
     private TaskItem BuildNewTask(string title)
@@ -282,7 +297,7 @@ public partial class AddTaskWindow : Window
             Title = title,
             Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim(),
             Priority = (Priority)PriorityBox.SelectedIndex,
-            CategoryId = CategoryBox.SelectedValue as Guid?,
+            CategoryId = GetSelectedGuid(CategoryBox),
             Deadline = GetDeadline(),
             EstimatedMinutes = ParseEstimatedMinutes()
         };
@@ -295,7 +310,7 @@ public partial class AddTaskWindow : Window
         task.Title = title;
         task.Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim();
         task.Priority = (Priority)PriorityBox.SelectedIndex;
-        task.CategoryId = CategoryBox.SelectedValue as Guid?;
+        task.CategoryId = GetSelectedGuid(CategoryBox);
         task.Deadline = GetDeadline();
         task.EstimatedMinutes = ParseEstimatedMinutes();
         ApplyTypeAndRecurrence(task);

@@ -1,111 +1,141 @@
 <Window x:Class="TaskDash.UI.Windows.AddTaskWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="New Task" Height="720" Width="440"
+        Title="New Task"
+        Height="560" Width="420"
+        MinHeight="420" MinWidth="380"
         WindowStartupLocation="CenterOwner"
-        ResizeMode="NoResize"
-        Background="{DynamicResource Theme.Background}">
-    <DockPanel Margin="20">
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="Cancel" Width="90" Height="32" Margin="0,0,8,0" Click="Cancel_Click"/>
-            <Button x:Name="SaveButton" Content="Add" Width="90" Height="32" Background="{DynamicResource Theme.Accent}" Foreground="{DynamicResource Theme.TextOnAccent}"
-                    Click="Create_Click" IsDefault="True"/>
-        </StackPanel>
+        ResizeMode="CanResizeWithGrip"
+        Background="{DynamicResource Theme.Background}"
+        Foreground="{DynamicResource Theme.TextPrimary}">
+    <DockPanel Margin="20,16">
+        <!-- Footer actions -->
+        <Border DockPanel.Dock="Bottom" Padding="0,14,0,0"
+                BorderBrush="{DynamicResource Theme.BorderSubtle}"
+                BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button Content="Cancel" Style="{StaticResource BtnGhost}"
+                        Width="96" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True"/>
+                <Button x:Name="SaveButton" Content="Add task" Style="{StaticResource BtnPrimary}"
+                        Width="110" Click="Create_Click" IsDefault="True"/>
+            </StackPanel>
+        </Border>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="False">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="False"
+                      Padding="0,0,4,0">
             <StackPanel>
-                <TextBlock Text="Title" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBox x:Name="TitleBox" Height="30" Padding="6,4" Margin="0,0,0,12"/>
+                <!-- Core -->
+                <TextBlock Text="Title" FontWeight="SemiBold" FontSize="12"
+                           Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                <TextBox x:Name="TitleBox" Margin="0,0,0,14"/>
 
-                <TextBlock Text="Type" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <ComboBox x:Name="TypeBox" Height="30" Margin="0,0,0,8"
-                          SelectedIndex="0" SelectionChanged="TypeBox_SelectionChanged">
-                    <ComboBoxItem Content="One-time"/>
-                    <ComboBoxItem Content="Daily"/>
-                    <ComboBoxItem Content="Custom recurring"/>
-                </ComboBox>
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Type" FontWeight="SemiBold" FontSize="12"
+                                   Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                        <ComboBox x:Name="TypeBox" SelectedIndex="0"
+                                  SelectionChanged="TypeBox_SelectionChanged">
+                            <ComboBoxItem Content="One-time"/>
+                            <ComboBoxItem Content="Daily"/>
+                            <ComboBoxItem Content="Custom recurring"/>
+                        </ComboBox>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Priority" FontWeight="SemiBold" FontSize="12"
+                                   Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                        <ComboBox x:Name="PriorityBox" SelectedIndex="1">
+                            <ComboBoxItem Content="Low"/>
+                            <ComboBoxItem Content="Normal"/>
+                            <ComboBoxItem Content="High"/>
+                            <ComboBoxItem Content="Critical"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Grid>
 
-                <!-- Custom recurrence panel -->
-                <Border x:Name="RecurrencePanel" Background="{DynamicResource Theme.Surface}" BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
-                        CornerRadius="4" Padding="12" Margin="0,0,0,12" Visibility="Collapsed">
+                <!-- Custom recurrence (collapsed by default) -->
+                <Border x:Name="RecurrencePanel"
+                        Style="{StaticResource Card}"
+                        Visibility="Collapsed" Margin="0,0,0,14">
                     <StackPanel>
-                        <TextBlock Text="Recurrence pattern" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                        <ComboBox x:Name="RecurrenceKindBox" Height="28" Margin="0,0,0,10"
+                        <TextBlock Text="Recurrence pattern" FontWeight="SemiBold" Margin="0,0,0,10"/>
+                        <ComboBox x:Name="RecurrenceKindBox" Margin="0,0,0,10"
                                   SelectionChanged="RecurrenceKindBox_SelectionChanged">
                             <ComboBoxItem Content="Selected weekdays"/>
                             <ComboBoxItem Content="Every N days"/>
                             <ComboBoxItem Content="Every N weeks"/>
                             <ComboBoxItem Content="Monthly (day of month)"/>
-                            <ComboBoxItem Content="Monthly (last weekday)"/>
                         </ComboBox>
 
                         <StackPanel x:Name="WeekdayPanel" Orientation="Horizontal" Margin="0,0,0,8">
-                            <CheckBox x:Name="Mon" Content="Mon" Margin="0,0,8,0" IsChecked="True"/>
-                            <CheckBox x:Name="Tue" Content="Tue" Margin="0,0,8,0"/>
-                            <CheckBox x:Name="Wed" Content="Wed" Margin="0,0,8,0" IsChecked="True"/>
-                            <CheckBox x:Name="Thu" Content="Thu" Margin="0,0,8,0"/>
-                            <CheckBox x:Name="Fri" Content="Fri" Margin="0,0,8,0" IsChecked="True"/>
-                            <CheckBox x:Name="Sat" Content="Sat" Margin="0,0,8,0"/>
+                            <CheckBox x:Name="Mon" Content="Mon" Margin="0,0,10,0" IsChecked="True"/>
+                            <CheckBox x:Name="Tue" Content="Tue" Margin="0,0,10,0"/>
+                            <CheckBox x:Name="Wed" Content="Wed" Margin="0,0,10,0" IsChecked="True"/>
+                            <CheckBox x:Name="Thu" Content="Thu" Margin="0,0,10,0"/>
+                            <CheckBox x:Name="Fri" Content="Fri" Margin="0,0,10,0" IsChecked="True"/>
+                            <CheckBox x:Name="Sat" Content="Sat" Margin="0,0,10,0"/>
                             <CheckBox x:Name="Sun" Content="Sun"/>
                         </StackPanel>
 
                         <StackPanel x:Name="IntervalPanel" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
-                            <TextBlock Text="Every" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBox x:Name="IntervalBox" Width="50" Height="28" Text="1" Padding="4,2"/>
-                            <TextBlock x:Name="IntervalUnitLabel" Text="day(s)" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                            <TextBlock Text="Every" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource Theme.TextSecondary}"/>
+                            <TextBox x:Name="IntervalBox" Width="56" Style="{StaticResource TextBoxCompact}" Text="1"/>
+                            <TextBlock x:Name="IntervalUnitLabel" Text="day(s)" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource Theme.TextSecondary}"/>
                         </StackPanel>
 
                         <StackPanel x:Name="DayOfMonthPanel" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
-                            <TextBlock Text="Day of month" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBox x:Name="DayOfMonthBox" Width="50" Height="28" Text="1" Padding="4,2"/>
+                            <TextBlock Text="Day of month" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource Theme.TextSecondary}"/>
+                            <TextBox x:Name="DayOfMonthBox" Width="56" Style="{StaticResource TextBoxCompact}" Text="1"/>
                         </StackPanel>
 
                         <StackPanel x:Name="LastWeekdayPanel" Orientation="Horizontal" Margin="0,0,0,4" Visibility="Collapsed">
-                            <TextBlock Text="Last" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <ComboBox x:Name="LastWeekdayBox" Width="120" Height="28" SelectedIndex="0">
-                                <ComboBoxItem Content="Sunday"/>
+                            <TextBlock Text="Weekday" VerticalAlignment="Center" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource Theme.TextSecondary}"/>
+                            <ComboBox x:Name="LastWeekdayBox" Width="140" SelectedIndex="0">
                                 <ComboBoxItem Content="Monday"/>
                                 <ComboBoxItem Content="Tuesday"/>
                                 <ComboBoxItem Content="Wednesday"/>
                                 <ComboBoxItem Content="Thursday"/>
                                 <ComboBoxItem Content="Friday"/>
                                 <ComboBoxItem Content="Saturday"/>
+                                <ComboBoxItem Content="Sunday"/>
                             </ComboBox>
-                            <TextBlock Text="of the month" VerticalAlignment="Center" Margin="8,0,0,0"/>
                         </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <TextBlock Text="Category" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <ComboBox x:Name="CategoryBox" Height="30" Margin="0,0,0,12"
+                <TextBlock Text="Category" FontWeight="SemiBold" FontSize="12"
+                           Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                <ComboBox x:Name="CategoryBox" Margin="0,0,0,14"
                           DisplayMemberPath="Name" SelectedValuePath="Id"/>
 
-                <TextBlock Text="Priority" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <ComboBox x:Name="PriorityBox" Height="30" Margin="0,0,0,12" SelectedIndex="1">
-                    <ComboBoxItem Content="Low"/>
-                    <ComboBoxItem Content="Normal"/>
-                    <ComboBoxItem Content="High"/>
-                    <ComboBoxItem Content="Critical"/>
-                </ComboBox>
-
-                <TextBlock Text="Deadline" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                <TextBlock Text="Deadline" FontWeight="SemiBold" FontSize="12"
+                           Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
                 <Grid Margin="0,0,0,4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="12"/>
-                        <ColumnDefinition Width="70"/>
+                        <ColumnDefinition Width="10"/>
+                        <ColumnDefinition Width="72"/>
                         <ColumnDefinition Width="6"/>
-                        <ColumnDefinition Width="70"/>
+                        <ColumnDefinition Width="72"/>
                     </Grid.ColumnDefinitions>
-                    <DatePicker x:Name="DeadlinePicker" Grid.Column="0" Height="30"/>
-                    <ComboBox x:Name="HourBox" Grid.Column="2" Height="30"/>
-                    <ComboBox x:Name="MinuteBox" Grid.Column="4" Height="30"/>
+                    <DatePicker x:Name="DeadlinePicker" Grid.Column="0"/>
+                    <ComboBox x:Name="HourBox" Grid.Column="2"/>
+                    <ComboBox x:Name="MinuteBox" Grid.Column="4"/>
                 </Grid>
-                <TextBlock Text="Date · Hour · Minute (leave date empty for no deadline)"
-                           FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,12"/>
+                <TextBlock Text="Leave date empty for no deadline"
+                           FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,14"/>
 
-                <TextBlock Text="Reminder" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <ComboBox x:Name="ReminderBox" Height="30" Margin="0,0,0,12" SelectedIndex="0">
+                <TextBlock Text="Reminder" FontWeight="SemiBold" FontSize="12"
+                           Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                <ComboBox x:Name="ReminderBox" Margin="0,0,0,14" SelectedIndex="0">
                     <ComboBoxItem Content="None"/>
                     <ComboBoxItem Content="At deadline / due time"/>
                     <ComboBoxItem Content="15 minutes before"/>
@@ -114,20 +144,35 @@
                     <ComboBoxItem Content="1 day before"/>
                 </ComboBox>
 
-                <TextBlock Text="Depends on (optional)" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <ComboBox x:Name="DependsOnBox" Height="30" Margin="0,0,0,4"
+                <TextBlock Text="Depends on" FontWeight="SemiBold" FontSize="12"
+                           Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                <ComboBox x:Name="DependsOnBox" Margin="0,0,0,4"
                           DisplayMemberPath="Title" SelectedValuePath="Id"/>
-                <TextBlock Text="This task is blocked until the selected prerequisite is completed."
-                           FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                <TextBlock Text="Blocked until the prerequisite is completed"
+                           FontSize="11" Foreground="{DynamicResource Theme.TextMuted}"
+                           Margin="0,0,0,14" TextWrapping="Wrap"/>
 
-                <TextBlock Text="Tags (optional, comma-separated)" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBox x:Name="TagsBox" Height="30" Padding="6,4" Margin="0,0,0,12"/>
+                <Grid Margin="0,0,0,14">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="120"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Tags" FontWeight="SemiBold" FontSize="12"
+                                   Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                        <TextBox x:Name="TagsBox"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="Est. minutes" FontWeight="SemiBold" FontSize="12"
+                                   Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                        <TextBox x:Name="EstimatedMinutesBox" Style="{StaticResource TextBoxCompact}"/>
+                    </StackPanel>
+                </Grid>
 
-                <TextBlock Text="Estimated duration (minutes, optional)" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBox x:Name="EstimatedMinutesBox" Height="30" Padding="6,4" Margin="0,0,0,12"/>
-
-                <TextBlock Text="Notes (optional)" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                <TextBox x:Name="NotesBox" Height="56" Padding="6,4"
+                <TextBlock Text="Notes" FontWeight="SemiBold" FontSize="12"
+                           Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,6"/>
+                <TextBox x:Name="NotesBox" MinHeight="64" MaxHeight="120"
                          TextWrapping="Wrap" AcceptsReturn="True"
                          VerticalScrollBarVisibility="Auto"/>
             </StackPanel>

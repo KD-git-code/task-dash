@@ -136,6 +136,7 @@ CREATE TABLE IF NOT EXISTS AppSettings (
 
         // Theme support (added after initial schema)
         try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN ThemeId TEXT NOT NULL DEFAULT 'midnight-indigo'"); } catch { }
+        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN CalendarExpandRecurring INTEGER NOT NULL DEFAULT 0"); } catch { }
     }
     private async Task CheckRemindersAsync()
     {

@@ -25,6 +25,7 @@ public class TaskDashDbContext : DbContext
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.Title).IsRequired().HasMaxLength(500);
+            e.Property(x => x.EstimatedMinutes);
             e.HasOne(x => x.Category).WithMany(c => c.Tasks).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Recurrence).WithOne(r => r.Task).HasForeignKey<RecurrenceRule>(r => r.TaskId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -84,6 +85,8 @@ public class TaskDashDbContext : DbContext
         modelBuilder.Entity<AppSettings>(e =>
         {
             e.HasKey(x => x.Id);
+            e.Property(x => x.ThemeId).HasMaxLength(64);
+            e.Property(x => x.CalendarExpandRecurring);
         });
 
         modelBuilder.Entity<AppSettings>().HasData(new AppSettings
@@ -95,7 +98,8 @@ public class TaskDashDbContext : DbContext
             QuietHoursEndMinutes = 7 * 60,
             AutoBackupEnabled = true,
             AutoBackupRetainCount = 3,
-            ThemeId = "midnight-indigo"
+            ThemeId = "midnight-indigo",
+            CalendarExpandRecurring = false
         });
 
         // Seed default categories

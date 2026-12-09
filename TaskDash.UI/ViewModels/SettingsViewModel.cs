@@ -39,6 +39,7 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private int _autoBackupRetainCount = 3;
     [ObservableProperty] private string _lastBackupText = "Never";
     [ObservableProperty] private string _selectedThemeId = ThemeManager.DefaultThemeId;
+    [ObservableProperty] private bool _calendarExpandRecurring;
 
     public ObservableCollection<ThemeOptionVm> Themes { get; } = new();
 
@@ -79,6 +80,7 @@ public partial class SettingsViewModel : ViewModelBase
         SelectedThemeId = string.IsNullOrWhiteSpace(s.ThemeId)
             ? ThemeManager.DefaultThemeId
             : s.ThemeId;
+        CalendarExpandRecurring = s.CalendarExpandRecurring;
 
         foreach (var t in Themes)
             t.IsSelected = t.Id == SelectedThemeId;
@@ -143,6 +145,7 @@ public partial class SettingsViewModel : ViewModelBase
         s.AutoBackupEnabled = AutoBackupEnabled;
         s.AutoBackupRetainCount = Math.Clamp(AutoBackupRetainCount, 1, 20);
         s.ThemeId = SelectedThemeId;
+        s.CalendarExpandRecurring = CalendarExpandRecurring;
         await _settingsService.SaveAsync(s);
         StatusMessage = "Settings saved.";
         AppEvents.RaiseDataChanged();

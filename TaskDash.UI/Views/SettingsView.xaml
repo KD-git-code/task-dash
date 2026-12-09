@@ -69,6 +69,18 @@
                 </StackPanel>
             </Border>
 
+            <!-- Calendar -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="CALENDAR" Style="{StaticResource SectionHeader}"/>
+                    <CheckBox Content="Expand recurring tasks beyond the visible month"
+                              IsChecked="{Binding CalendarExpandRecurring}" Margin="0,0,0,6"/>
+                    <TextBlock Text="Off (default): calendar only materialises the month you are viewing, from each series start date. On: generate a long historical/future range for daily and recurring tasks."
+                               Foreground="{DynamicResource Theme.TextMuted}"
+                               FontSize="12" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
             <!-- Notifications -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
@@ -76,15 +88,17 @@
                     <CheckBox Content="Enable toast notifications" IsChecked="{Binding NotificationsEnabled}" Margin="0,0,0,8"/>
                     <CheckBox Content="Quiet hours" IsChecked="{Binding QuietHoursEnabled}" Margin="0,0,0,8"/>
                     <StackPanel Orientation="Horizontal" Margin="20,0,0,0">
-                        <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,6,0"
+                        <TextBlock Text="From" VerticalAlignment="Center" Margin="0,0,8,0"
                                    Foreground="{DynamicResource Theme.TextSecondary}"/>
-                        <TextBox Width="64" Text="{Binding QuietStartText, UpdateSourceTrigger=PropertyChanged}"/>
-                        <TextBlock Text="to" VerticalAlignment="Center" Margin="10,0,6,0"
+                        <TextBox Width="72" Style="{StaticResource TextBoxCompact}"
+                                 Text="{Binding QuietStartText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="to" VerticalAlignment="Center" Margin="12,0,8,0"
                                    Foreground="{DynamicResource Theme.TextSecondary}"/>
-                        <TextBox Width="64" Text="{Binding QuietEndText, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Width="72" Style="{StaticResource TextBoxCompact}"
+                                 Text="{Binding QuietEndText, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Text="(HH:mm, may span midnight)" FontSize="11"
                                    Foreground="{DynamicResource Theme.TextMuted}"
-                                   VerticalAlignment="Center" Margin="12,0,0,0"/>
+                                   VerticalAlignment="Center" Margin="14,0,0,0"/>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -97,7 +111,7 @@
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
                         <TextBlock Text="Keep latest" VerticalAlignment="Center" Margin="0,0,8,0"
                                    Foreground="{DynamicResource Theme.TextSecondary}"/>
-                        <TextBox Width="44" Text="{Binding AutoBackupRetainCount, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBox Width="52" Style="{StaticResource TextBoxCompact}" Text="{Binding AutoBackupRetainCount, UpdateSourceTrigger=PropertyChanged}"/>
                         <TextBlock Text="snapshots" VerticalAlignment="Center" Margin="8,0,0,0"
                                    Foreground="{DynamicResource Theme.TextSecondary}"/>
                     </StackPanel>
