@@ -90,28 +90,108 @@ public partial class TasksView : UserControl
     {
         var filter = BuildFilter();
         var tasks = (await _taskService.FilterTasksAsync(filter)).ToList();
-        TaskList.ItemsSource = tasks.Select(ToRow).ToList();
+        var rows = new List<TaskRow>();
+        var today = DateTime.Today;
+        var todayInstances = (await _taskService.GetInstancesForDateAsync(today)).ToList();
+        var overdueInstances = (await _taskService.GetOverdueInstancesAsync()).ToList();
+
+        foreach (var task in tasks)
+        {
+            var row = ToRow(task);
+            try
+            {
+                // Prefer today's instance, else an overdue one for this task
+                var inst = todayInstances.FirstOrDefault(i => i.TaskId == task.Id)
+                           ?? overdueInstances.FirstOrDefault(i => i.TaskId == task.Id);
+
+                if (inst != null)
+                {
+                    var done = inst.Status is Domain.Entities.CompletionStatus.Completed
+                        or Domain.Entities.CompletionStatus.CompletedLate;
+                    var open = !done && inst.Status != Domain.Entities.CompletionStatus.Skipped;
+
+                    // Mutually exclusive menu actions
+                    row.CanReopen = done;
+                    row.CanClose = open;
+
+                    if (done)
+                    {
+                        row.StatusLabel = "Done";
+                        row.IsOverdue = false;
+                        row.IsDueToday = false;
+                    }
+                    else if (inst.Status == Domain.Entities.CompletionStatus.Overdue
+                             || inst.ScheduledDate.Date < today)
+                    {
+                        row.IsOverdue = true;
+                        row.IsDueToday = false;
+                        row.StatusLabel = "Overdue";
+                    }
+                    else if (inst.ScheduledDate.Date == today)
+                    {
+                        row.IsDueToday = true;
+                        row.IsOverdue = false;
+                        row.StatusLabel = "Due today";
+                    }
+                }
+                else
+                {
+                    // No instance: Close only if deadline says due/overdue; never both
+                    row.CanReopen = false;
+                    // CanClose already set from deadline in ToRow; keep if open by deadline
+                }
+            }
+            catch
+            {
+                row.CanReopen = false;
+            }
+            rows.Add(row);
+        }
+        TaskList.ItemsSource = rows;
+        if (EmptyState != null)
+            EmptyState.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private static TaskRow ToRow(TaskItem t) => new()
+    private static TaskRow ToRow(TaskItem t)
     {
-        Id = t.Id,
-        Title = t.Title,
-        TypeLabel = t.Type switch
+        var today = DateTime.Today;
+        var due = t.Deadline?.Date ?? t.StartDate?.Date;
+        string deadlineLabel = due?.ToString("d MMM yyyy") ?? "—";
+        if (due == today) deadlineLabel = "Today";
+        else if (due == today.AddDays(1)) deadlineLabel = "Tomorrow";
+        else if (due == today.AddDays(-1)) deadlineLabel = "Yesterday";
+
+        var overdue = due.HasValue && due.Value < today && !t.IsArchived;
+        var dueToday = due == today && !t.IsArchived;
+        string status = t.IsArchived ? "Archived"
+            : overdue ? "Overdue"
+            : dueToday ? "Due today"
+            : "Active";
+
+        return new TaskRow
         {
-            TaskType.OneTime => "One-time",
-            TaskType.Daily => "Daily",
-            TaskType.CustomRecurring => "Custom",
-            _ => t.Type.ToString()
-        },
-        CategoryName = t.Category?.Name ?? "—",
-        PriorityLabel = t.Priority.ToString(),
-        DeadlineLabel = t.Deadline?.ToString("d MMM yyyy") ?? "—",
-        StatusLabel = t.IsArchived ? "Archived" : "Active",
-        ArchiveVisibility = t.IsArchived ? Visibility.Collapsed : Visibility.Visible,
-        RestoreVisibility = t.IsArchived ? Visibility.Visible : Visibility.Collapsed,
-        Raw = t
-    };
+            Id = t.Id,
+            Title = t.Title,
+            TypeLabel = t.Type switch
+            {
+                TaskType.OneTime => "One-time",
+                TaskType.Daily => "Daily",
+                TaskType.CustomRecurring => "Custom",
+                _ => t.Type.ToString()
+            },
+            CategoryName = t.Category?.Name ?? "—",
+            PriorityLabel = t.Priority.ToString(),
+            DeadlineLabel = deadlineLabel,
+            StatusLabel = status,
+            IsOverdue = overdue,
+            IsDueToday = dueToday,
+            CanClose = !t.IsArchived && (overdue || dueToday || (due.HasValue && due.Value <= today)),
+            CanReopen = false,
+            ArchiveVisibility = t.IsArchived ? Visibility.Collapsed : Visibility.Visible,
+            RestoreVisibility = t.IsArchived ? Visibility.Visible : Visibility.Collapsed,
+            Raw = t
+        };
+    }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
@@ -154,9 +234,64 @@ public partial class TasksView : UserControl
             await RefreshAsync();
     }
 
+    
+    private async void MoreDef_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: Guid id } btn) return;
+        var row = (TaskList.ItemsSource as IEnumerable<TaskRow>)?.FirstOrDefault(r => r.Id == id);
+        var menu = new ContextMenu();
+        try
+        {
+            if (System.Windows.Application.Current?.Resources["Theme.SurfaceElevated"] is System.Windows.Media.Brush bg)
+                menu.Background = bg;
+            if (System.Windows.Application.Current?.Resources["Theme.TextPrimary"] is System.Windows.Media.Brush fg)
+                menu.Foreground = fg;
+            if (System.Windows.Application.Current?.Resources["Theme.Border"] is System.Windows.Media.Brush bd)
+                menu.BorderBrush = bd;
+            menu.BorderThickness = new Thickness(1);
+        }
+        catch { }
+        void Add(string h, RoutedEventHandler hnd)
+        {
+            var mi = new MenuItem { Header = h, Tag = id };
+            mi.Click += hnd;
+            menu.Items.Add(mi);
+        }
+        Add("Edit", Edit_Click);
+        if (row is { CanClose: true })
+            Add("Close", Close_Click);
+        if (row is { CanReopen: true })
+            Add("Reopen", Reopen_Click);
+        menu.Items.Add(new Separator());
+        var archived = ShowArchived.IsChecked == true;
+        if (!archived)
+            Add("Archive", Archive_Click);
+        else
+            Add("Restore", Restore_Click);
+        Add("Delete", Delete_Click);
+        menu.PlacementTarget = btn;
+        menu.IsOpen = true;
+    }
+
+    private async void Close_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: Guid id }) return;
+        await _taskService.CloseTaskAsync(id);
+        AppEvents.RaiseDataChanged();
+        await RefreshAsync();
+    }
+
+    private async void Reopen_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { Tag: Guid id }) return;
+        await _taskService.ReopenTaskAsDueTodayAsync(id);
+        AppEvents.RaiseDataChanged();
+        await RefreshAsync();
+    }
+
     private async void Edit_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Guid id })
+        if (sender is FrameworkElement { Tag: Guid id })
         {
             var task = await _taskService.GetTaskByIdAsync(id);
             if (task == null) return;
@@ -168,7 +303,7 @@ public partial class TasksView : UserControl
 
     private async void Archive_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Guid id })
+        if (sender is FrameworkElement { Tag: Guid id })
         {
             if (MessageBox.Show("Archive this task? Historical completions are kept.",
                     "Archive", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
@@ -181,7 +316,7 @@ public partial class TasksView : UserControl
 
     private async void Restore_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { Tag: Guid id })
+        if (sender is FrameworkElement { Tag: Guid id })
         {
             await _taskService.RestoreTaskAsync(id);
             AppEvents.RaiseDataChanged();
@@ -191,7 +326,7 @@ public partial class TasksView : UserControl
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: Guid id }) return;
+        if (sender is not FrameworkElement { Tag: Guid id }) return;
 
         var task = await _taskService.GetTaskByIdAsync(id);
         if (task == null) return;
@@ -230,18 +365,9 @@ public partial class TasksView : UserControl
         await RefreshAsync();
     }
 
-    private async void TaskList_DoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (TaskList.SelectedItem is TaskRow row)
-        {
-            var task = await _taskService.GetTaskByIdAsync(row.Id);
-            if (task == null) return;
-            var win = new AddTaskWindow(task) { Owner = Window.GetWindow(this) };
-            if (win.ShowDialog() == true)
-                await RefreshAsync();
-        }
-    }
+    // ItemsControl has no SelectedItem; open via Edit / ··· menu instead.
 }
+
 
 public class TaskRow
 {
@@ -252,6 +378,10 @@ public class TaskRow
     public string PriorityLabel { get; set; } = "";
     public string DeadlineLabel { get; set; } = "";
     public string StatusLabel { get; set; } = "";
+    public bool IsOverdue { get; set; }
+    public bool IsDueToday { get; set; }
+    public bool CanClose { get; set; }
+    public bool CanReopen { get; set; }
     public Visibility ArchiveVisibility { get; set; }
     public Visibility RestoreVisibility { get; set; }
     public TaskItem Raw { get; set; } = null!;

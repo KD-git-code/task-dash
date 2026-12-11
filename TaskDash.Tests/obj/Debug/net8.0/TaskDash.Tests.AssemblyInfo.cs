@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TaskDash.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+b97979e7ed19341b39e060c2e9d7f5db75423118")]
 [assembly: System.Reflection.AssemblyProductAttribute("TaskDash.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TaskDash.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

@@ -99,7 +99,9 @@ public class TaskDashDbContext : DbContext
             AutoBackupEnabled = true,
             AutoBackupRetainCount = 3,
             ThemeId = "midnight-indigo",
-            CalendarExpandRecurring = false
+            CalendarExpandRecurring = false,
+            UiDensity = "comfortable",
+            UseMicaBackdrop = true
         });
 
         // Seed default categories

@@ -31,4 +31,9 @@
     <PackageReference Include="Microsoft.Toolkit.Uwp.Notifications" Version="7.1.3" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Resource Include="Assets\Fonts\InterVariable.ttf" />
+    <Resource Include="Assets\Fonts\Manrope-Variable.ttf" />
+  </ItemGroup>
+
 </Project>

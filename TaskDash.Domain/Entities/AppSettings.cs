@@ -34,4 +34,11 @@ public class AppSettings
     /// only materialises the viewed month.
     /// </summary>
     public bool CalendarExpandRecurring { get; set; }
+
+    /// <summary>comfortable | compact — drives spacing/row density resources.</summary>
+    public string UiDensity { get; set; } = "comfortable";
+
+    /// <summary>When true and supported, main window uses Windows 11 Mica backdrop.</summary>
+    public bool UseMicaBackdrop { get; set; } = true;
 }
+

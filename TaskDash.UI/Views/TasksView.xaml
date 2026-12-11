@@ -24,7 +24,8 @@
                     <StackPanel Margin="0,0,12,6">
                         <TextBlock Text="Category" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,2"/>
                         <ComboBox x:Name="FilterCategory" Width="130" Height="28"
-                                  DisplayMemberPath="Name" SelectionChanged="Filter_Changed"/>
+                                  DisplayMemberPath="Name" SelectedValuePath="Id"
+                                  SelectionChanged="Filter_Changed"/>
                     </StackPanel>
                     <StackPanel Margin="0,0,12,6">
                         <TextBlock Text="Priority" FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,2"/>
@@ -66,38 +67,68 @@
             </StackPanel>
         </Border>
 
-        <ListView x:Name="TaskList" BorderThickness="1" BorderBrush="{DynamicResource Theme.BorderSubtle}"
-                  MouseDoubleClick="TaskList_DoubleClick">
-            <ListView.View>
-                <GridView>
-                    <GridViewColumn Header="Title" Width="240" DisplayMemberBinding="{Binding Title}"/>
-                    <GridViewColumn Header="Type" Width="100" DisplayMemberBinding="{Binding TypeLabel}"/>
-                    <GridViewColumn Header="Category" Width="110" DisplayMemberBinding="{Binding CategoryName}"/>
-                    <GridViewColumn Header="Priority" Width="80" DisplayMemberBinding="{Binding PriorityLabel}"/>
-                    <GridViewColumn Header="Deadline" Width="110" DisplayMemberBinding="{Binding DeadlineLabel}"/>
-                    <GridViewColumn Header="Status" Width="90" DisplayMemberBinding="{Binding StatusLabel}"/>
-                    <GridViewColumn Header="" Width="260">
-                        <GridViewColumn.CellTemplate>
-                            <DataTemplate>
-                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                    <Button Content="Edit" Tag="{Binding Id}"
-                                            Style="{StaticResource BtnRowEdit}"
-                                            Click="Edit_Click"/>
-                                    <Button Content="Archive" Tag="{Binding Id}"
-                                            Style="{StaticResource BtnRowArchive}"
-                                            Visibility="{Binding ArchiveVisibility}" Click="Archive_Click"/>
-                                    <Button Content="Restore" Tag="{Binding Id}"
-                                            Style="{StaticResource BtnRowRestore}"
-                                            Visibility="{Binding RestoreVisibility}" Click="Restore_Click"/>
-                                    <Button Content="Delete" Tag="{Binding Id}"
-                                            Style="{StaticResource BtnRowDelete}"
-                                            Click="Delete_Click"/>
-                                </StackPanel>
-                            </DataTemplate>
-                        </GridViewColumn.CellTemplate>
-                    </GridViewColumn>
-                </GridView>
-            </ListView.View>
-        </ListView>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <ItemsControl x:Name="TaskList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Style="{StaticResource TaskRowBorder}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto"/>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Border Width="3" CornerRadius="2" Margin="0,2,10,2" VerticalAlignment="Stretch">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource Theme.Secondary}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource Theme.Danger}"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsDueToday}" Value="True">
+                                                        <Setter Property="Background" Value="{DynamicResource Theme.Warning}"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Medium"
+                                                   Foreground="{DynamicResource Theme.TextPrimary}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                            <TextBlock Text="{Binding DeadlineLabel}" FontSize="11" FontWeight="SemiBold" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource Theme.TextSecondary}"/>
+                                            <TextBlock Text="{Binding TypeLabel}" FontSize="11" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource Theme.TextMuted}"/>
+                                            <TextBlock Text="{Binding CategoryName}" FontSize="11" Margin="0,0,10,0"
+                                                       Foreground="{DynamicResource Theme.TextSecondary}"/>
+                                            <TextBlock Text="{Binding StatusLabel}" FontSize="11"
+                                                       Foreground="{DynamicResource Theme.TextMuted}"/>
+                                        </StackPanel>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Content="Edit" Tag="{Binding Id}" Style="{StaticResource BtnRowEdit}"
+                                                Click="Edit_Click" Padding="8,4" FontSize="11"/>
+                                        <Button Content="···" Tag="{Binding Id}" Style="{StaticResource BtnGhost}"
+                                                Click="MoreDef_Click" Padding="10,4" FontSize="14"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel x:Name="EmptyState" Style="{StaticResource EmptyStatePanel}" Visibility="Collapsed">
+                    <TextBlock Text="No tasks match" FontSize="16" FontWeight="SemiBold"
+                               HorizontalAlignment="Center" Foreground="{DynamicResource Theme.TextPrimary}"/>
+                    <TextBlock Text="Try clearing filters or add a new task."
+                               Style="{StaticResource Text.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,16"/>
+                    <Button Content="+ Add task" Style="{StaticResource BtnPrimary}"
+                            HorizontalAlignment="Center" Click="Add_Click"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
     </DockPanel>
 </UserControl>

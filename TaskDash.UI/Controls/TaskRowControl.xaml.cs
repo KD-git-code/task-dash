@@ -1,0 +1,129 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using TaskDash.UI.Models;
+
+namespace TaskDash.UI.Controls;
+
+public enum TaskRowMenuMode
+{
+    /// <summary>Today / Planning / Calendar: Edit + Delete (+ Archive optional).</summary>
+    Stream,
+    /// <summary>Tasks page: Edit, Close, Reopen, Archive, Delete.</summary>
+    Tasks
+}
+
+public partial class TaskRowControl : UserControl
+{
+    public static readonly DependencyProperty VmProperty =
+        DependencyProperty.Register(
+            nameof(Vm), typeof(TaskRowVm), typeof(TaskRowControl),
+            new PropertyMetadata(null, (d, e) =>
+            {
+                if (d is TaskRowControl c)
+                {
+                    c.DataContext = e.NewValue;
+                    if (e.NewValue is TaskRowVm vm)
+                        c.DoneCheck.Visibility = vm.ShowCheckbox ? Visibility.Visible : Visibility.Collapsed;
+                }
+            }));
+
+    public static readonly DependencyProperty MenuModeProperty =
+        DependencyProperty.Register(
+            nameof(MenuMode), typeof(TaskRowMenuMode), typeof(TaskRowControl),
+            new PropertyMetadata(TaskRowMenuMode.Stream));
+
+    public TaskRowVm? Vm
+    {
+        get => (TaskRowVm?)GetValue(VmProperty);
+        set => SetValue(VmProperty, value);
+    }
+
+    public TaskRowMenuMode MenuMode
+    {
+        get => (TaskRowMenuMode)GetValue(MenuModeProperty);
+        set => SetValue(MenuModeProperty, value);
+    }
+
+    public event Action<TaskRowVm>? CompleteRequested;
+    public event Action<TaskRowVm>? UncompleteRequested;
+    public event Action<TaskRowVm>? EditRequested;
+    public event Action<TaskRowVm>? CloseRequested;
+    public event Action<TaskRowVm>? ReopenRequested;
+    public event Action<TaskRowVm>? ArchiveRequested;
+    public event Action<TaskRowVm>? DeleteRequested;
+
+    public TaskRowControl()
+    {
+        InitializeComponent();
+    }
+
+    private void Row_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e) => HoverActions.Opacity = 1;
+    private void Row_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) => HoverActions.Opacity = 0;
+
+    private void Done_Checked(object sender, RoutedEventArgs e)
+    {
+        if (Vm is { IsCompleted: false } vm) CompleteRequested?.Invoke(vm);
+    }
+
+    private void Done_Unchecked(object sender, RoutedEventArgs e)
+    {
+        if (Vm is { IsCompleted: true } vm) UncompleteRequested?.Invoke(vm);
+    }
+
+    private void Edit_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm != null) EditRequested?.Invoke(Vm);
+    }
+
+    private void More_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm == null) return;
+        var menu = BuildThemedMenu();
+        void Add(string h, Action a)
+        {
+            var mi = new MenuItem { Header = h };
+            mi.Click += (_, _) => a();
+            menu.Items.Add(mi);
+        }
+
+        if (MenuMode == TaskRowMenuMode.Stream)
+        {
+            Add("Edit", () => EditRequested?.Invoke(Vm));
+            Add("Delete task", () => DeleteRequested?.Invoke(Vm));
+        }
+        else
+        {
+            Add("Edit", () => EditRequested?.Invoke(Vm));
+            if (Vm.CanClose) Add("Close", () => CloseRequested?.Invoke(Vm));
+            if (Vm.CanReopen) Add("Reopen", () => ReopenRequested?.Invoke(Vm));
+            menu.Items.Add(new Separator());
+            Add("Archive task", () => ArchiveRequested?.Invoke(Vm));
+            Add("Delete task", () => DeleteRequested?.Invoke(Vm));
+        }
+
+        menu.PlacementTarget = MoreBtn;
+        menu.IsOpen = true;
+    }
+
+    private static ContextMenu BuildThemedMenu()
+    {
+        var menu = new ContextMenu();
+        TrySet(menu, BackgroundProperty, "Theme.SurfaceElevated");
+        TrySet(menu, ForegroundProperty, "Theme.TextPrimary");
+        TrySet(menu, BorderBrushProperty, "Theme.Border");
+        menu.BorderThickness = new Thickness(1);
+        menu.Padding = new Thickness(4);
+        return menu;
+    }
+
+    private static void TrySet(FrameworkElement el, DependencyProperty dp, string key)
+    {
+        try
+        {
+            if (System.Windows.Application.Current?.Resources[key] is Brush b)
+                el.SetValue(dp, b);
+        }
+        catch { }
+    }
+}

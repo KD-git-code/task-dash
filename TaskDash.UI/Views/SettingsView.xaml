@@ -69,6 +69,19 @@
                 </StackPanel>
             </Border>
 
+            <!-- Appearance density / material -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="LAYOUT &amp; MATERIAL" Style="{StaticResource SectionHeader}"/>
+                    <CheckBox Content="Compact density (tighter spacing and rows)"
+                              IsChecked="{Binding IsCompactDensity}" Margin="0,0,0,8"/>
+                    <CheckBox Content="Windows 11 Mica backdrop (optional; solid fallback otherwise)"
+                              IsChecked="{Binding UseMicaBackdrop}" Margin="0,0,0,6"/>
+                    <TextBlock Text="Mica is cosmetic only. ThemeManager still owns all content colours."
+                               Style="{StaticResource Text.Meta}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
             <!-- Calendar -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>

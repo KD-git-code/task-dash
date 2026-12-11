@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using LiveChartsCore;
-using LiveChartsCore.Measure;
 using LiveChartsCore.SkiaSharpView;
 using LiveChartsCore.SkiaSharpView.Painting;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,132 +10,165 @@ using TaskDash.Application.Interfaces;
 
 namespace TaskDash.UI.Views;
 
-public partial class AnalyticsView : System.Windows.Controls.UserControl
+public partial class AnalyticsView : UserControl
 {
     private readonly IAnalyticsService _analytics;
-    private int _days = 7;
-
-    // Until installer tracks real first-run date
-    private static readonly DateTime AppInception = new(2026, 9, 1);
 
     public AnalyticsView()
     {
         InitializeComponent();
         _analytics = App.Services.GetRequiredService<IAnalyticsService>();
-        Loaded += async (s, e) => await LoadAsync();
+        Loaded += async (_, _) => await LoadAsync();
         AppEvents.DataChanged += OnDataChanged;
         Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
     }
 
     private async void OnDataChanged()
     {
-        if (!IsLoaded) return;
-        await LoadAsync();
-    }
-
-    private async void Range_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { Tag: string tag } && int.TryParse(tag, out var days))
-        {
-            _days = days;
-            await LoadAsync();
-        }
+        if (IsLoaded) await LoadAsync();
     }
 
     private async Task LoadAsync()
     {
         var to = DateTime.Today;
-        var from = _days >= 3650
-            ? AppInception
-            : to.AddDays(-_days + 1);
-        if (from < AppInception) from = AppInception;
+        var from = to.AddDays(-29);
 
         var summary = await _analytics.GetSummaryAsync(from, to);
-        RateText.Text = $"{summary.CompletionRate:0.0}%";
-        ScheduledText.Text = summary.TasksScheduled.ToString();
-        CompletedText.Text = summary.TasksCompleted.ToString();
-        OverdueText.Text = summary.OverdueCount.ToString();
-        TodayText.Text = $"{summary.CompletedToday} / {summary.ScheduledToday} completed today";
-        ActiveText.Text = $"{summary.ActiveTaskDefinitions} active task definitions";
-
-        var cats = await _analytics.GetCategoryCompletionRatesAsync(from, to);
-        var catRows = cats.OrderByDescending(kv => kv.Value)
-            .Select(kv => new CatRow { Display = $"{kv.Key} : {kv.Value:0.0}%" })
-            .ToList();
-        CategoryList.ItemsSource = catRows;
-        EmptyCat.Visibility = catRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
         var daily = await _analytics.GetDailyStatsAsync(from, to);
+        var status = await _analytics.GetStatusDistributionAsync(from, to);
+        var weekdays = await _analytics.GetWeekdayProductivityAsync(from, to);
 
-        var values = daily.Select(d => d.Scheduled == 0 ? 0.0 : d.CompletionRate).ToArray();
-        var labels = daily.Select(d =>
-            d.Date.ToString(_days <= 7 ? "ddd" : "d MMM")).ToArray();
+        KpiCompleted.Text = summary.TasksCompleted.ToString();
+        KpiRate.Text = $"{summary.CompletionRate:0}%";
+        KpiDailyAvg.Text = (summary.TasksCompleted / 30.0).ToString("0.0");
 
-        CompletionChart.Series = new ISeries[]
+        var accent = ThemeSkia("Theme.Secondary", SKColors.CornflowerBlue);
+        var accentSoft = new SKColor(accent.Red, accent.Green, accent.Blue, 80);
+
+        TrendChart.Series = new ISeries[]
         {
-            new LineSeries<double>
+            new LineSeries<int>
             {
-                Values = values,
-                Name = "Completion %",
-                GeometrySize = _days <= 14 ? 8 : 4,
-                Stroke = new SolidColorPaint(SKColors.DodgerBlue) { StrokeThickness = 2 },
-                Fill = new SolidColorPaint(SKColors.DodgerBlue.WithAlpha(40)),
-                GeometryStroke = new SolidColorPaint(SKColors.DodgerBlue) { StrokeThickness = 2 },
-                LineSmoothness = 0
+                Values = daily.Select(d => d.Completed).ToArray(),
+                Name = "Completed",
+                GeometrySize = 8,
+                LineSmoothness = 0.6,
+                Stroke = new SolidColorPaint(accent, 3),
+                GeometryStroke = new SolidColorPaint(accent, 2),
+                GeometryFill = new SolidColorPaint(SKColors.White),
+                Fill = new SolidColorPaint(accentSoft)
             }
         };
-
-        // Padding so 0% / 100% points are not clipped
-        CompletionChart.DrawMargin = new Margin(50, 24, 24, 40);
-
-        CompletionChart.XAxes = new[]
-        {
-            new Axis
-            {
-                Labels = labels,
-                LabelsRotation = labels.Length > 14 ? 45 : 0,
-                TextSize = 11,
-                LabelsPaint = new SolidColorPaint(SKColors.DimGray),
-                SeparatorsPaint = new SolidColorPaint(SKColors.LightGray) { StrokeThickness = 1 }
-            }
-        };
-
-        CompletionChart.YAxes = new[]
+        TrendChart.XAxes = new[]
         {
             new Axis
             {
-                // Slight padding beyond 0–100 so markers stay fully visible
-                MinLimit = -5,
-                MaxLimit = 105,
-                Labeler = v => v is < 0 or > 100 ? "" : $"{v:0}%",
+                Labels = daily.Select(d => d.Date.Day.ToString()).ToArray(),
+                LabelsPaint = new SolidColorPaint(ThemeSkia("Theme.TextMuted", SKColors.Gray)),
                 TextSize = 11,
-                LabelsPaint = new SolidColorPaint(SKColors.DimGray),
-                SeparatorsPaint = new SolidColorPaint(SKColors.LightGray) { StrokeThickness = 1 }
+                SeparatorsPaint = null
+            }
+        };
+        TrendChart.YAxes = new[]
+        {
+            new Axis
+            {
+                MinLimit = 0,
+                LabelsPaint = new SolidColorPaint(ThemeSkia("Theme.TextMuted", SKColors.Gray)),
+                SeparatorsPaint = new SolidColorPaint(ThemeSkia("Theme.BorderSubtle", new SKColor(60, 60, 70))) { StrokeThickness = 1 }
             }
         };
 
-        var dailyRows = daily
-            .OrderByDescending(d => d.Date)
-            .Take(31)
-            .Select(d => new DailyRow
+        // Horizontal stacked-style: one row stacked bars via stacked columns horizontal
+        var total = Math.Max(1, status.Total);
+        StatusChart.Series = new ISeries[]
+        {
+            new StackedRowSeries<double>
             {
-                DateLabel = d.Date.ToString("ddd d MMM"),
-                Summary = d.Scheduled == 0
-                    ? "—"
-                    : $"{d.Completed}/{d.Scheduled}  ({d.CompletionRate:0.0}%)"
-            })
-            .ToList();
-        DailyList.ItemsSource = dailyRows;
+                Values = new double[] { status.Completed },
+                Name = "Completed",
+                Fill = new SolidColorPaint(ThemeSkia("Theme.Success", SKColors.MediumSeaGreen)),
+                MaxBarWidth = 28
+            },
+            new StackedRowSeries<double>
+            {
+                Values = new double[] { status.Pending },
+                Name = "Pending",
+                Fill = new SolidColorPaint(ThemeSkia("Theme.Secondary", SKColors.SlateBlue)),
+                MaxBarWidth = 28
+            },
+            new StackedRowSeries<double>
+            {
+                Values = new double[] { status.Overdue },
+                Name = "Overdue",
+                Fill = new SolidColorPaint(ThemeSkia("Theme.Danger", SKColors.IndianRed)),
+                MaxBarWidth = 28
+            },
+            new StackedRowSeries<double>
+            {
+                Values = new double[] { status.Skipped },
+                Name = "Skipped",
+                Fill = new SolidColorPaint(ThemeSkia("Theme.TextMuted", SKColors.Gray)),
+                MaxBarWidth = 28
+            }
+        };
+        StatusChart.XAxes = new[]
+        {
+            new Axis
+            {
+                MinLimit = 0,
+                LabelsPaint = new SolidColorPaint(ThemeSkia("Theme.TextMuted", SKColors.Gray))
+            }
+        };
+        StatusChart.YAxes = new[]
+        {
+            new Axis
+            {
+                Labels = new[] { $"All ({status.Total})" },
+                LabelsPaint = new SolidColorPaint(ThemeSkia("Theme.TextSecondary", SKColors.LightGray))
+            }
+        };
+        StatusChart.LegendPosition = LiveChartsCore.Measure.LegendPosition.Bottom;
+
+        var bar = ThemeSkia("Theme.Accent", SKColors.OrangeRed);
+        WeekdayChart.Series = new ISeries[]
+        {
+            new ColumnSeries<double>
+            {
+                Values = weekdays.Select(w => w.AverageCompleted).ToArray(),
+                Name = "Avg completed",
+                Fill = new SolidColorPaint(new SKColor(bar.Red, bar.Green, bar.Blue, 180)),
+                MaxBarWidth = 32
+            }
+        };
+        WeekdayChart.XAxes = new[]
+        {
+            new Axis
+            {
+                Labels = weekdays.Select(w => w.WeekdayName).ToArray(),
+                LabelsPaint = new SolidColorPaint(ThemeSkia("Theme.TextMuted", SKColors.Gray)),
+                SeparatorsPaint = null
+            }
+        };
+        WeekdayChart.YAxes = new[]
+        {
+            new Axis
+            {
+                MinLimit = 0,
+                LabelsPaint = new SolidColorPaint(ThemeSkia("Theme.TextMuted", SKColors.Gray)),
+                SeparatorsPaint = new SolidColorPaint(ThemeSkia("Theme.BorderSubtle", new SKColor(60, 60, 70))) { StrokeThickness = 1 }
+            }
+        };
     }
 
-    private class CatRow
+    private static SKColor ThemeSkia(string key, SKColor fallback)
     {
-        public string Display { get; set; } = "";
-    }
-
-    private class DailyRow
-    {
-        public string DateLabel { get; set; } = "";
-        public string Summary { get; set; } = "";
+        try
+        {
+            if (System.Windows.Application.Current?.Resources[key] is SolidColorBrush b)
+                return new SKColor(b.Color.R, b.Color.G, b.Color.B);
+        }
+        catch { }
+        return fallback;
     }
 }

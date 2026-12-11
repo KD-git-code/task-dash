@@ -32,7 +32,7 @@ public class PlanningService : IPlanningService
 
         await _taskService.EnsureInstancesForMonthAsync(year, month, expand);
 
-        return await _db.TaskInstances
+        var list = await _db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.Task != null
@@ -42,6 +42,19 @@ public class PlanningService : IPlanningService
             .OrderBy(i => i.ScheduledDate)
             .ThenBy(i => i.Task!.Title)
             .ToListAsync();
+
+        // When expand is off, only the real current month shows recurring/daily instances
+        if (!expand)
+        {
+            var now = DateTime.Today;
+            if (year != now.Year || month != now.Month)
+            {
+                list = list.Where(i =>
+                    i.Task!.Type == TaskType.OneTime).ToList();
+            }
+        }
+
+        return list;
     }
 
     public async Task<IReadOnlyList<TaskInstance>> GetInstancesForWeekAsync(DateTime anyDayInWeek, bool weekStartsOnMonday = true)

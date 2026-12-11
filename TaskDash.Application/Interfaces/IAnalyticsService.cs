@@ -19,9 +19,29 @@ public class PeriodSummary
     public int ScheduledToday { get; set; }
 }
 
+public class StatusDistribution
+{
+    public int Completed { get; set; }
+    public int Pending { get; set; }
+    public int Overdue { get; set; }
+    public int Skipped { get; set; }
+    public int Total => Completed + Pending + Overdue + Skipped;
+}
+
+public class WeekdayProductivity
+{
+    /// <summary>0 = Monday … 6 = Sunday</summary>
+    public int WeekdayIndex { get; set; }
+    public string WeekdayName { get; set; } = "";
+    public double AverageCompleted { get; set; }
+    public int SampleDays { get; set; }
+}
+
 public interface IAnalyticsService
 {
     Task<PeriodSummary> GetSummaryAsync(DateTime? from = null, DateTime? to = null);
     Task<IReadOnlyList<DailyStat>> GetDailyStatsAsync(DateTime from, DateTime to);
     Task<IReadOnlyDictionary<string, double>> GetCategoryCompletionRatesAsync(DateTime from, DateTime to);
+    Task<StatusDistribution> GetStatusDistributionAsync(DateTime from, DateTime to);
+    Task<IReadOnlyList<WeekdayProductivity>> GetWeekdayProductivityAsync(DateTime from, DateTime to);
 }

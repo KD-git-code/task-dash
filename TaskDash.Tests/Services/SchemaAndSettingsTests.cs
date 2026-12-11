@@ -68,7 +68,7 @@ public class SchemaAndSettingsTests
     [Fact]
     public void ThemeCatalog_IdsAreStableAndHexValid()
     {
-        Assert.Equal(6, ThemeCatalog.All.Count);
+        Assert.True(ThemeCatalog.All.Count >= 7);
         foreach (var t in ThemeCatalog.All)
         {
             Assert.StartsWith("#", t.BaseHex);

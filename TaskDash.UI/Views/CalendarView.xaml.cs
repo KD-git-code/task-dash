@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using TaskDash.Application.Interfaces;
 using TaskDash.Domain.Entities;
 using TaskDash.UI.Windows;
+using TaskDash.UI.Controls;
+using TaskDash.UI.Models;
 
 namespace TaskDash.UI.Views;
 
@@ -14,21 +16,17 @@ public partial class CalendarView : UserControl
     private readonly IPlanningService _planning;
     private int _year;
     private int _month;
+    private DateTime? _selectedDay;
+    private List<Domain.Entities.TaskInstance> _selectedInstances = new();
+    private readonly Application.Interfaces.ITaskService? _tasks;
 
     // Soft heatmap colours (past = green/red, future = faded accent)
-    private static readonly SolidColorBrush PastGreen1 = BrushFrom("#86EFAC");
-    private static readonly SolidColorBrush PastGreen2 = BrushFrom("#4ADE80");
-    private static readonly SolidColorBrush PastGreen3 = BrushFrom("#22C55E");
-    private static readonly SolidColorBrush PastGreen4 = BrushFrom("#16A34A");
-    private static readonly SolidColorBrush PastRed = BrushFrom("#FCA5A5");
-    private static readonly Color SplitRed = (Color)System.Windows.Media.ColorConverter.ConvertFromString("#F87171")!;
-    private static readonly Color SplitGreen = (Color)System.Windows.Media.ColorConverter.ConvertFromString("#4ADE80")!;
-
 
     public CalendarView()
     {
         InitializeComponent();
         _planning = App.Services.GetRequiredService<IPlanningService>();
+        try { _tasks = App.Services.GetRequiredService<Application.Interfaces.ITaskService>(); } catch { }
         _year = DateTime.Today.Year;
         _month = DateTime.Today.Month;
         Loaded += async (_, _) => await LoadMonthAsync();
@@ -72,46 +70,53 @@ public partial class CalendarView : UserControl
 
         if (day.Date > today)
         {
-            // Future
             if (total <= 0)
                 return deepGray;
-            return FadedAccentBrush();
+            return FadedThemeBrush("Theme.Accent", 90);
         }
 
-        // Past or today
         if (total <= 0)
             return empty;
 
         if (completed >= total)
-            return PastGreenBrush(completed);
+            return ThemeSuccessIntensity(completed);
 
         if (completed == 0)
-            return PastRed;
+            return FadedThemeBrush("Theme.Danger", 160);
 
-        // Mixed: upper triangle soft red, lower triangle soft green
-        return DiagonalSplitBrush(SplitRed, SplitGreen);
+        var red = ThemeColor("Theme.Danger", Color.FromRgb(0xF8, 0x71, 0x71));
+        var green = ThemeColor("Theme.Success", Color.FromRgb(0x4A, 0xDE, 0x80));
+        return DiagonalSplitBrush(red, green);
     }
 
-    private static SolidColorBrush PastGreenBrush(int completed) => completed switch
+    private System.Windows.Media.Brush ThemeSuccessIntensity(int completed)
     {
-        1 => PastGreen1,
-        2 => PastGreen2,
-        3 => PastGreen3,
-        _ => PastGreen4
-    };
+        var c = ThemeColor("Theme.Success", Color.FromRgb(0x22, 0xC5, 0x5E));
+        byte a = completed switch
+        {
+            1 => 120,
+            2 => 160,
+            3 => 200,
+            _ => 230
+        };
+        return new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+    }
 
-    private System.Windows.Media.Brush FadedAccentBrush()
+    private System.Windows.Media.Brush FadedThemeBrush(string key, byte alpha)
+    {
+        var c = ThemeColor(key, Color.FromRgb(0xF4, 0x3F, 0x5E));
+        return new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+    }
+
+    private static Color ThemeColor(string key, Color fallback)
     {
         try
         {
-            if (System.Windows.Application.Current?.Resources["Theme.Accent"] is SolidColorBrush solid)
-            {
-                var c = solid.Color;
-                return new SolidColorBrush(Color.FromArgb(90, c.R, c.G, c.B)); // ~35% opacity
-            }
+            if (System.Windows.Application.Current?.Resources[key] is SolidColorBrush solid)
+                return solid.Color;
         }
         catch { }
-        return new SolidColorBrush(Color.FromArgb(90, 244, 63, 94));
+        return fallback;
     }
 
     private static System.Windows.Media.Brush DiagonalSplitBrush(Color upper, Color lower)
@@ -242,18 +247,94 @@ public partial class CalendarView : UserControl
             var instancesCopy = dayInstances.ToList();
             cell.MouseLeftButtonDown += (_, e) =>
             {
-                if (e.ClickCount == 2)
-                {
-                    var win = new DayTasksWindow(dayCopy, instancesCopy)
-                    {
-                        Owner = Window.GetWindow(this)
-                    };
-                    win.ShowDialog();
-                }
+                SelectDay(dayCopy, instancesCopy);
+                e.Handled = true;
             };
+
+            if (_selectedDay == day)
+            {
+                cell.BorderBrush = ThemeBrush("Theme.Secondary", BrushFrom("#6366F1"));
+                cell.BorderThickness = new Thickness(2);
+            }
 
             MonthGrid.Children.Add(cell);
         }
+
+        // Prefer keep selection or default to today
+        if (_selectedDay is DateTime sd && sd.Month == _month && sd.Year == _year
+            && byDay.ContainsKey(sd.Day))
+            SelectDay(sd, byDay[sd.Day]);
+        else if (DateTime.Today.Month == _month && DateTime.Today.Year == _year)
+        {
+            byDay.TryGetValue(DateTime.Today.Day, out var todayList);
+            SelectDay(DateTime.Today, todayList ?? new List<Domain.Entities.TaskInstance>());
+        }
+    }
+
+
+    private void SelectDay(DateTime day, List<Domain.Entities.TaskInstance> instances)
+    {
+        _selectedDay = day;
+        _selectedInstances = instances;
+        if (DetailTitle != null)
+            DetailTitle.Text = day.ToString("dddd, d MMMM yyyy");
+        if (DetailSub != null)
+        {
+            var done = instances.Count(i => i.Status is Domain.Entities.CompletionStatus.Completed
+                or Domain.Entities.CompletionStatus.CompletedLate);
+            DetailSub.Text = instances.Count == 0
+                ? "No tasks"
+                : $"{done}/{instances.Count} complete";
+        }
+        DetailList.Children.Clear();
+        if (instances.Count == 0)
+        {
+            DetailList.Children.Add(new TextBlock
+            {
+                Text = "Nothing scheduled.",
+                Foreground = ThemeBrush("Theme.TextMuted", Brushes.Gray),
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+            return;
+        }
+        foreach (var inst in instances)
+        {
+            var row = new TaskRowControl { Vm = TaskRowVm.FromInstance(inst), MenuMode = TaskRowMenuMode.Stream };
+            if (_tasks != null)
+            {
+                row.CompleteRequested += async vm => { await _tasks.CompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.UncompleteRequested += async vm => { await _tasks.UncompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.CloseRequested += async vm => { await _tasks.CompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.ReopenRequested += async vm => { await _tasks.UncompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.EditRequested += async vm =>
+                {
+                    var task = await _tasks.GetTaskByIdAsync(vm.TaskId);
+                    if (task == null) return;
+                    var win = new AddTaskWindow(task, vm.InstanceId) { Owner = Window.GetWindow(this) };
+                    if (win.ShowDialog() == true) AppEvents.RaiseDataChanged();
+                };
+                row.ArchiveRequested += async vm =>
+                {
+                    if (MessageBox.Show("Archive?", "Archive", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                    await _tasks.ArchiveTaskAsync(vm.TaskId);
+                    AppEvents.RaiseDataChanged();
+                };
+                row.DeleteRequested += async vm =>
+                {
+                    if (MessageBox.Show("Delete permanently?", "Delete", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                    await _tasks.DeleteTaskAsync(vm.TaskId);
+                    AppEvents.RaiseDataChanged();
+                };
+            }
+            DetailList.Children.Add(row);
+        }
+    }
+
+    private void DetailAdd_Click(object sender, RoutedEventArgs e)
+    {
+        var day = _selectedDay ?? DateTime.Today;
+        var win = new AddTaskWindow(presetDate: day) { Owner = Window.GetWindow(this) };
+        if (win.ShowDialog() == true) AppEvents.RaiseDataChanged();
     }
 
     private async void PrevMonth_Click(object sender, RoutedEventArgs e)
