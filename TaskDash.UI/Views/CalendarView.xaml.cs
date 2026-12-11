@@ -6,6 +6,8 @@ using Microsoft.Extensions.DependencyInjection;
 using TaskDash.Application.Interfaces;
 using TaskDash.Domain.Entities;
 using TaskDash.UI.Windows;
+using TaskDash.UI.Controls;
+using TaskDash.UI.Models;
 
 namespace TaskDash.UI.Views;
 
@@ -14,6 +16,9 @@ public partial class CalendarView : UserControl
     private readonly IPlanningService _planning;
     private int _year;
     private int _month;
+    private DateTime? _selectedDay;
+    private List<Domain.Entities.TaskInstance> _selectedInstances = new();
+    private readonly Application.Interfaces.ITaskService? _tasks;
 
     // Soft heatmap colours (past = green/red, future = faded accent)
 
@@ -21,6 +26,7 @@ public partial class CalendarView : UserControl
     {
         InitializeComponent();
         _planning = App.Services.GetRequiredService<IPlanningService>();
+        try { _tasks = App.Services.GetRequiredService<Application.Interfaces.ITaskService>(); } catch { }
         _year = DateTime.Today.Year;
         _month = DateTime.Today.Month;
         Loaded += async (_, _) => await LoadMonthAsync();
@@ -241,18 +247,94 @@ public partial class CalendarView : UserControl
             var instancesCopy = dayInstances.ToList();
             cell.MouseLeftButtonDown += (_, e) =>
             {
-                if (e.ClickCount == 2)
-                {
-                    var win = new DayTasksWindow(dayCopy, instancesCopy)
-                    {
-                        Owner = Window.GetWindow(this)
-                    };
-                    win.ShowDialog();
-                }
+                SelectDay(dayCopy, instancesCopy);
+                e.Handled = true;
             };
+
+            if (_selectedDay == day)
+            {
+                cell.BorderBrush = ThemeBrush("Theme.Secondary", BrushFrom("#6366F1"));
+                cell.BorderThickness = new Thickness(2);
+            }
 
             MonthGrid.Children.Add(cell);
         }
+
+        // Prefer keep selection or default to today
+        if (_selectedDay is DateTime sd && sd.Month == _month && sd.Year == _year
+            && byDay.ContainsKey(sd.Day))
+            SelectDay(sd, byDay[sd.Day]);
+        else if (DateTime.Today.Month == _month && DateTime.Today.Year == _year)
+        {
+            byDay.TryGetValue(DateTime.Today.Day, out var todayList);
+            SelectDay(DateTime.Today, todayList ?? new List<Domain.Entities.TaskInstance>());
+        }
+    }
+
+
+    private void SelectDay(DateTime day, List<Domain.Entities.TaskInstance> instances)
+    {
+        _selectedDay = day;
+        _selectedInstances = instances;
+        if (DetailTitle != null)
+            DetailTitle.Text = day.ToString("dddd, d MMMM yyyy");
+        if (DetailSub != null)
+        {
+            var done = instances.Count(i => i.Status is Domain.Entities.CompletionStatus.Completed
+                or Domain.Entities.CompletionStatus.CompletedLate);
+            DetailSub.Text = instances.Count == 0
+                ? "No tasks"
+                : $"{done}/{instances.Count} complete";
+        }
+        DetailList.Children.Clear();
+        if (instances.Count == 0)
+        {
+            DetailList.Children.Add(new TextBlock
+            {
+                Text = "Nothing scheduled.",
+                Foreground = ThemeBrush("Theme.TextMuted", Brushes.Gray),
+                Margin = new Thickness(0, 8, 0, 0)
+            });
+            return;
+        }
+        foreach (var inst in instances)
+        {
+            var row = new TaskRowControl { Vm = TaskRowVm.FromInstance(inst), MenuMode = TaskRowMenuMode.Stream };
+            if (_tasks != null)
+            {
+                row.CompleteRequested += async vm => { await _tasks.CompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.UncompleteRequested += async vm => { await _tasks.UncompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.CloseRequested += async vm => { await _tasks.CompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.ReopenRequested += async vm => { await _tasks.UncompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
+                row.EditRequested += async vm =>
+                {
+                    var task = await _tasks.GetTaskByIdAsync(vm.TaskId);
+                    if (task == null) return;
+                    var win = new AddTaskWindow(task, vm.InstanceId) { Owner = Window.GetWindow(this) };
+                    if (win.ShowDialog() == true) AppEvents.RaiseDataChanged();
+                };
+                row.ArchiveRequested += async vm =>
+                {
+                    if (MessageBox.Show("Archive?", "Archive", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                    await _tasks.ArchiveTaskAsync(vm.TaskId);
+                    AppEvents.RaiseDataChanged();
+                };
+                row.DeleteRequested += async vm =>
+                {
+                    if (MessageBox.Show("Delete permanently?", "Delete", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+                    await _tasks.DeleteTaskAsync(vm.TaskId);
+                    AppEvents.RaiseDataChanged();
+                };
+            }
+            DetailList.Children.Add(row);
+        }
+    }
+
+    private void DetailAdd_Click(object sender, RoutedEventArgs e)
+    {
+        var day = _selectedDay ?? DateTime.Today;
+        var win = new AddTaskWindow(presetDate: day) { Owner = Window.GetWindow(this) };
+        if (win.ShowDialog() == true) AppEvents.RaiseDataChanged();
     }
 
     private async void PrevMonth_Click(object sender, RoutedEventArgs e)

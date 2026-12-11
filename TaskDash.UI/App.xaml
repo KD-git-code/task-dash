@@ -9,6 +9,7 @@
                 <ResourceDictionary Source="Themes/Typography.xaml"/>
                 <ResourceDictionary Source="Themes/Icons.xaml"/>
                 <ResourceDictionary Source="Themes/SharedStyles.xaml"/>
+                <ResourceDictionary Source="Themes/TaskRowStyles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
             <!-- 

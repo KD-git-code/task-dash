@@ -308,6 +308,89 @@ public class TaskService : ITaskService
         await _db.SaveChangesAsync();
     }
 
+    public async Task ReopenTaskAsDueTodayAsync(Guid taskId)
+    {
+        var task = await _db.Tasks
+            .Include(t => t.Recurrence)
+            .FirstOrDefaultAsync(t => t.Id == taskId);
+        if (task == null) return;
+
+        var today = DateTime.Today;
+        task.Deadline = today.AddHours(23).AddMinutes(59);
+        if (task.Type == TaskType.OneTime)
+            task.StartDate = today;
+
+        await _db.SaveChangesAsync();
+        await _recurrence.GenerateInstancesAsync(task, today, today);
+
+        var inst = await _db.TaskInstances
+            .FirstOrDefaultAsync(i => i.TaskId == taskId && i.ScheduledDate.Date == today);
+        if (inst != null)
+        {
+            inst.Status = CompletionStatus.Pending;
+            inst.CompletedAt = null;
+        }
+        else
+        {
+            _db.TaskInstances.Add(new TaskInstance
+            {
+                Id = Guid.NewGuid(),
+                TaskId = taskId,
+                ScheduledDate = today,
+                Status = CompletionStatus.Pending
+            });
+        }
+        await _db.SaveChangesAsync();
+        await RefreshOverdueStatusesAsync();
+    }
+
+    public async Task CloseTaskAsync(Guid taskId)
+    {
+        var today = DateTime.Today;
+
+        // Prefer open instances (overdue / today / future open)
+        var open = await _db.TaskInstances
+            .Where(i => i.TaskId == taskId
+                        && i.Status != CompletionStatus.Completed
+                        && i.Status != CompletionStatus.CompletedLate
+                        && i.Status != CompletionStatus.Skipped)
+            .OrderByDescending(i => i.ScheduledDate)
+            .ToListAsync();
+
+        var inst = open.FirstOrDefault(i => i.ScheduledDate.Date == today)
+                   ?? open.FirstOrDefault(i => i.ScheduledDate.Date < today)
+                   ?? open.FirstOrDefault();
+
+        if (inst != null)
+        {
+            await CompleteInstanceAsync(inst.Id);
+            return;
+        }
+
+        // No open instance: if today is already completed, no-op (avoids UNIQUE crash)
+        var todayInst = await _db.TaskInstances
+            .FirstOrDefaultAsync(i => i.TaskId == taskId && i.ScheduledDate.Date == today);
+        if (todayInst != null)
+        {
+            if (todayInst.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate)
+                return; // already closed
+            await CompleteInstanceAsync(todayInst.Id);
+            return;
+        }
+
+        // Truly no instance for today — create and complete once
+        inst = new TaskInstance
+        {
+            Id = Guid.NewGuid(),
+            TaskId = taskId,
+            ScheduledDate = today,
+            Status = CompletionStatus.Pending
+        };
+        _db.TaskInstances.Add(inst);
+        await _db.SaveChangesAsync();
+        await CompleteInstanceAsync(inst.Id);
+    }
+
     public async Task SkipInstanceAsync(Guid instanceId)
     {
         var instance = await _db.TaskInstances.FindAsync(instanceId);
@@ -385,11 +468,16 @@ public class TaskService : ITaskService
                 var seriesStart = task.StartDate?.Date ?? task.CreatedAt.Date;
                 if (expandRecurring)
                 {
-                    from = seriesStart;
-                    to = monthEnd.AddMonths(12);
+                    // Cascade across the viewed month and beyond
+                    from = seriesStart > monthStart ? seriesStart : monthStart;
+                    to = monthEnd;
                 }
                 else
                 {
+                    // Active month only: do not materialise recurring into other months
+                    var now = DateTime.Today;
+                    if (year != now.Year || month != now.Month)
+                        continue;
                     from = seriesStart > monthStart ? seriesStart : monthStart;
                     to = monthEnd;
                 }

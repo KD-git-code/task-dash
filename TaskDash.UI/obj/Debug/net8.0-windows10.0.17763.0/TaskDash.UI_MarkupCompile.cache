@@ -10,11 +10,11 @@ none
 false
 TRACE;DEBUG;NET;NET8_0;NETCOREAPP;WINDOWS;WINDOWS10_0_17763_0;NET5_0_OR_GREATER;NET6_0_OR_GREATER;NET7_0_OR_GREATER;NET8_0_OR_GREATER;NETCOREAPP1_0_OR_GREATER;NETCOREAPP1_1_OR_GREATER;NETCOREAPP2_0_OR_GREATER;NETCOREAPP2_1_OR_GREATER;NETCOREAPP2_2_OR_GREATER;NETCOREAPP3_0_OR_GREATER;NETCOREAPP3_1_OR_GREATER;WINDOWS10_0_17763_0_OR_GREATER;WINDOWS8_0_OR_GREATER;WINDOWS7_0_OR_GREATER
 C:\Scripts\TaskDashfff\task-dash\TaskDash.UI\App.xaml
-141184352470
+161054051863
 
-26951284915
+281888254550
 241-1115473215
-MainWindow.xaml;Themes\Icons.xaml;Themes\SharedStyles.xaml;Themes\Spacing.xaml;Themes\Typography.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\PlanningView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;Windows\RecurrenceScopeDialog.xaml;
+Controls\TaskRowControl.xaml;MainWindow.xaml;Themes\Icons.xaml;Themes\SharedStyles.xaml;Themes\Spacing.xaml;Themes\TaskRowStyles.xaml;Themes\Typography.xaml;Views\AnalyticsView.xaml;Views\CalendarView.xaml;Views\PlanningView.xaml;Views\SettingsView.xaml;Views\TasksView.xaml;Views\TodayView.xaml;Windows\AddTaskWindow.xaml;Windows\DayTasksWindow.xaml;Windows\RecurrenceScopeDialog.xaml;
 
-False
+True
 

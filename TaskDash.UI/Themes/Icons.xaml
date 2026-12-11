@@ -9,8 +9,8 @@
     <Geometry x:Key="Icon.Settings">M12,15 A3,3 0 1 0 12,9 A3,3 0 1 0 12,15 Z M19.4,15 A1.7,1.7 0 0 0 19.7,13.8 L18.5,12.7 A7,7 0 0 0 18.5,11.3 L19.7,10.2 A1.7,1.7 0 0 0 19.4,9 L18.1,8.6 A7,7 0 0 0 16.9,7.4 L17,6 A1.7,1.7 0 0 0 15.8,5 L14.5,5.5 A7,7 0 0 0 13.1,5.2 L12.5,4 A1.7,1.7 0 0 0 11.5,4 L10.9,5.2 A7,7 0 0 0 9.5,5.5 L8.2,5 A1.7,1.7 0 0 0 7,6 L7.1,7.4 A7,7 0 0 0 5.9,8.6 L4.6,9 A1.7,1.7 0 0 0 4.3,10.2 L5.5,11.3 A7,7 0 0 0 5.5,12.7 L4.3,13.8 A1.7,1.7 0 0 0 4.6,15 L5.9,15.4 A7,7 0 0 0 7.1,16.6 L7,18 A1.7,1.7 0 0 0 8.2,19 L9.5,18.5 A7,7 0 0 0 10.9,18.8 L11.5,20 A1.7,1.7 0 0 0 12.5,20 L13.1,18.8 A7,7 0 0 0 14.5,18.5 L15.8,19 A1.7,1.7 0 0 0 17,18 L16.9,16.6 A7,7 0 0 0 18.1,15.4 Z</Geometry>
 
     <Style x:Key="NavIcon" TargetType="Path">
-        <Setter Property="Width" Value="18"/>
-        <Setter Property="Height" Value="18"/>
+        <Setter Property="Width" Value="14"/>
+        <Setter Property="Height" Value="14"/>
         <Setter Property="Stretch" Value="Uniform"/>
         <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
         <Setter Property="StrokeThickness" Value="1.6"/>
@@ -18,7 +18,7 @@
         <Setter Property="StrokeStartLineCap" Value="Round"/>
         <Setter Property="StrokeEndLineCap" Value="Round"/>
         <Setter Property="StrokeLineJoin" Value="Round"/>
-        <Setter Property="Margin" Value="0,0,10,0"/>
+        <Setter Property="Margin" Value="0,0,8,0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 </ResourceDictionary>

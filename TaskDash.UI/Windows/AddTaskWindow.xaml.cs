@@ -11,21 +11,27 @@ public partial class AddTaskWindow : Window
     private readonly ITaskService _taskService;
     private readonly TaskItem? _editing;
     private readonly Guid? _instanceId; // when editing a specific occurrence
+    private readonly DateTime? _presetDate;
     public TaskItem? ResultTask { get; private set; }
 
-    public AddTaskWindow(TaskItem? existing = null, Guid? instanceId = null)
+    public AddTaskWindow(TaskItem? existing = null, Guid? instanceId = null, DateTime? presetDate = null)
     {
         InitializeComponent();
         _taskService = App.Services.GetRequiredService<ITaskService>();
         _editing = existing;
         _instanceId = instanceId;
+        _presetDate = presetDate;
 
         InitTimeBoxes();
 
         if (_editing != null)
         {
             Title = "Edit Task";
-            Loaded += (_, _) => { if (SaveButton != null) SaveButton.Content = "Save"; };
+            Loaded += (_, _) =>
+            {
+                if (SaveButton != null) SaveButton.Content = "Save";
+                if (ChromeTitle != null) ChromeTitle.Text = "Edit Task";
+            };
         }
 
         Loaded += async (_, _) => await LoadAsync();
@@ -62,7 +68,7 @@ public partial class AddTaskWindow : Window
         if (_editing == null)
         {
             if (cats.Count > 0) CategoryBox.SelectedIndex = 0;
-            DeadlinePicker.SelectedDate = DateTime.Today;
+            DeadlinePicker.SelectedDate = _presetDate?.Date ?? DateTime.Today;
             return;
         }
 
@@ -207,9 +213,13 @@ public partial class AddTaskWindow : Window
         var title = TitleBox.Text?.Trim();
         if (string.IsNullOrWhiteSpace(title))
         {
-            MessageBox.Show("Title is required.", "Validation", MessageBoxButton.OK, MessageBoxImage.Warning);
+            TitleBox.BorderBrush = (System.Windows.Media.Brush)FindResource("Theme.Danger");
+            TitleBox.BorderThickness = new Thickness(1.5);
+            TitleBox.Focus();
             return;
         }
+        TitleBox.ClearValue(System.Windows.Controls.Border.BorderBrushProperty);
+        TitleBox.ClearValue(System.Windows.Controls.Border.BorderThicknessProperty);
 
         try
         {

@@ -19,6 +19,8 @@ public interface ITaskService
 
     Task CompleteInstanceAsync(Guid instanceId);
     Task UncompleteInstanceAsync(Guid instanceId);
+    Task ReopenTaskAsDueTodayAsync(Guid taskId);
+    Task CloseTaskAsync(Guid taskId);
     Task SkipInstanceAsync(Guid instanceId);
     Task SetActualMinutesAsync(Guid instanceId, int? minutes);
     Task RefreshOverdueStatusesAsync();
