@@ -11,6 +11,17 @@ public sealed class ThemeInfo
     public bool IsLight { get; init; }
     /// <summary>False for user-defined themes stored in custom-themes.json.</summary>
     public bool IsBuiltIn { get; init; } = true;
+
+    /// <summary>
+    /// Optional explicit label colour for text on Secondary fills (buttons, chips).
+    /// When null, ThemeManager derives it from luminance / contrast.
+    /// </summary>
+    public string? OnSecondaryTextHex { get; init; }
+
+    /// <summary>
+    /// Optional explicit label colour for text on Accent fills.
+    /// </summary>
+    public string? OnAccentTextHex { get; init; }
 }
 
 /// <summary>
@@ -30,7 +41,9 @@ public static class ThemeCatalog
             BaseHex = "#28282B",
             SecondaryHex = "#6366F1",
             AccentHex = "#F43F5E",
-            IsLight = false
+            IsLight = false,
+            OnSecondaryTextHex = "#FFFFFF",
+            OnAccentTextHex = "#FFFFFF"
         },
         new ThemeInfo
         {
@@ -40,7 +53,10 @@ public static class ThemeCatalog
             BaseHex = "#04141E",
             SecondaryHex = "#64DBE8",
             AccentHex = "#FF6D04",
-            IsLight = false
+            IsLight = false,
+            // Cyan secondary is very bright → dark label; orange accent stays white
+            OnSecondaryTextHex = "#0A1A1E",
+            OnAccentTextHex = "#FFFFFF"
         },
         new ThemeInfo
         {
@@ -50,7 +66,10 @@ public static class ThemeCatalog
             BaseHex = "#04190E",
             SecondaryHex = "#C5FFDC",
             AccentHex = "#00CD77",
-            IsLight = false
+            IsLight = false,
+            // Mint + emerald are both light enough that white labels wash out
+            OnSecondaryTextHex = "#0A1F14",
+            OnAccentTextHex = "#0A1F14"
         },
         new ThemeInfo
         {
@@ -60,7 +79,9 @@ public static class ThemeCatalog
             BaseHex = "#3B2A22",
             SecondaryHex = "#FFE1CB",
             AccentHex = "#888153",
-            IsLight = false
+            IsLight = false,
+            OnSecondaryTextHex = "#2A1C14",
+            OnAccentTextHex = "#FFFFFF"
         },
         new ThemeInfo
         {
@@ -70,7 +91,10 @@ public static class ThemeCatalog
             BaseHex = "#071317",
             SecondaryHex = "#02A0A0",
             AccentHex = "#FFBD65",
-            IsLight = false
+            IsLight = false,
+            // Teal is mid; gold is bright
+            OnSecondaryTextHex = "#FFFFFF",
+            OnAccentTextHex = "#1A1208"
         },
         new ThemeInfo
         {
@@ -80,7 +104,9 @@ public static class ThemeCatalog
             BaseHex = "#F4F6F8",
             SecondaryHex = "#E8A87C",
             AccentHex = "#1E2A33",
-            IsLight = true
+            IsLight = true,
+            OnSecondaryTextHex = "#1A120C",
+            OnAccentTextHex = "#FFFFFF"
         },
         // VS Code–inspired high contrast (dark)
         new ThemeInfo
@@ -91,7 +117,9 @@ public static class ThemeCatalog
             BaseHex = "#000000",
             SecondaryHex = "#FFFFFF",
             AccentHex = "#FFFF00",
-            IsLight = false
+            IsLight = false,
+            OnSecondaryTextHex = "#000000",
+            OnAccentTextHex = "#000000"
         }
     };
 

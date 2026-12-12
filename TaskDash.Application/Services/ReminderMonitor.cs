@@ -7,20 +7,23 @@ namespace TaskDash.Application.Services;
 
 public class ReminderMonitor : IReminderMonitor
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
 
-    public ReminderMonitor(TaskDashDbContext db)
+    public ReminderMonitor(IDbContextFactory<TaskDashDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
+
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
 
     public async Task<IReadOnlyList<DueReminder>> GetDueRemindersAsync()
     {
+        await using var db = CreateDb();
         var now = DateTime.Now;
         var today = now.Date;
         var result = new List<DueReminder>();
 
-        var reminders = await _db.Reminders
+        var reminders = await db.Reminders
             .Include(r => r.Task)
             .Where(r => r.IsEnabled && !r.Task.IsArchived)
             .ToListAsync();
@@ -33,7 +36,7 @@ public class ReminderMonitor : IReminderMonitor
             var task = reminder.Task;
 
             // Find relevant pending/overdue instances around today
-            var instances = await _db.TaskInstances
+            var instances = await db.TaskInstances
                 .Where(i => i.TaskId == task.Id
                             && i.ScheduledDate.Date >= today.AddDays(-1)
                             && i.ScheduledDate.Date <= today.AddDays(1)
@@ -105,18 +108,20 @@ public class ReminderMonitor : IReminderMonitor
 
     public async Task MarkTriggeredAsync(Guid reminderId)
     {
-        var r = await _db.Reminders.FindAsync(reminderId);
+        await using var db = CreateDb();
+        var r = await db.Reminders.FindAsync(reminderId);
         if (r == null) return;
         r.LastTriggeredAt = DateTime.Now;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task SnoozeAsync(Guid reminderId, TimeSpan duration)
     {
-        var r = await _db.Reminders.FindAsync(reminderId);
+        await using var db = CreateDb();
+        var r = await db.Reminders.FindAsync(reminderId);
         if (r == null) return;
         r.SnoozeUntil = DateTime.Now.Add(duration);
         r.LastTriggeredAt = DateTime.Now;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 }

@@ -1,3 +1,5 @@
+using TaskDash.Application.Common;
+using TaskDash.Application.Models;
 using TaskDash.Domain.Entities;
 
 namespace TaskDash.Application.Interfaces;
@@ -9,6 +11,12 @@ public interface ITaskService
     Task<TaskItem?> GetTaskByIdAsync(Guid id);
     Task<TaskItem> CreateTaskAsync(TaskItem task);
     Task UpdateTaskAsync(TaskItem task);
+
+    /// <summary>Validated create from write model. Prefer this from UI forms.</summary>
+    Task<Result<TaskItem>> CreateFromWriteAsync(TaskWriteRequest request);
+
+    /// <summary>Validated update from write model.</summary>
+    Task<Result> UpdateFromWriteAsync(TaskWriteRequest request);
     Task DeleteTaskAsync(Guid id);
     Task ArchiveTaskAsync(Guid id);
     Task RestoreTaskAsync(Guid id);

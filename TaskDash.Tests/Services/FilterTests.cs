@@ -11,10 +11,11 @@ public class FilterTests
 {
     private static async Task<(TaskDash.Infrastructure.Data.TaskDashDbContext ctx, Microsoft.Data.Sqlite.SqliteConnection conn, TaskService svc)> SetupAsync()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+        await using var ctx = factory.CreateDbContext();
         await TestDataSeeder.SeedAsync(ctx, DateTime.Today);
-        var engine = new RecurrenceEngine(ctx);
-        var svc = new TaskService(ctx, engine);
+        var engine = new RecurrenceEngine(factory);
+        var svc = new TaskService(factory, engine);
         return (ctx, conn, svc);
     }
 
@@ -35,7 +36,7 @@ public class FilterTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
@@ -56,7 +57,7 @@ public class FilterTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
@@ -77,7 +78,7 @@ public class FilterTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
@@ -97,7 +98,7 @@ public class FilterTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
@@ -119,7 +120,7 @@ public class FilterTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
@@ -139,7 +140,7 @@ public class FilterTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }

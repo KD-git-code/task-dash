@@ -56,7 +56,9 @@ public static class ThemeRegistry
                     SecondaryHex = d.SecondaryHex!,
                     AccentHex = d.AccentHex!,
                     IsLight = d.IsLight,
-                    IsBuiltIn = false
+                    IsBuiltIn = false,
+                    OnSecondaryTextHex = d.OnSecondaryTextHex,
+                    OnAccentTextHex = d.OnAccentTextHex
                 })
                 .Where(t => ThemeCatalog.Get(t.Id) == null) // don't override built-ins
                 .ToList();
@@ -104,7 +106,9 @@ public static class ThemeRegistry
             SecondaryHex = theme.SecondaryHex,
             AccentHex = theme.AccentHex,
             IsLight = theme.IsLight,
-            IsBuiltIn = false
+            IsBuiltIn = false,
+            OnSecondaryTextHex = theme.OnSecondaryTextHex,
+            OnAccentTextHex = theme.OnAccentTextHex
         });
         return SaveCustom();
     }
@@ -131,7 +135,9 @@ public static class ThemeRegistry
                 BaseHex = t.BaseHex,
                 SecondaryHex = t.SecondaryHex,
                 AccentHex = t.AccentHex,
-                IsLight = t.IsLight
+                IsLight = t.IsLight,
+                OnSecondaryTextHex = t.OnSecondaryTextHex,
+                OnAccentTextHex = t.OnAccentTextHex
             }).ToList();
             File.WriteAllText(CustomThemesPath, JsonSerializer.Serialize(dtos, JsonOpts));
             return true;
@@ -151,5 +157,7 @@ public static class ThemeRegistry
         public string? SecondaryHex { get; set; }
         public string? AccentHex { get; set; }
         public bool IsLight { get; set; }
+        public string? OnSecondaryTextHex { get; set; }
+        public string? OnAccentTextHex { get; set; }
     }
 }

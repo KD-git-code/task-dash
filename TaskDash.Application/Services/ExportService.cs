@@ -9,12 +9,14 @@ namespace TaskDash.Application.Services;
 
 public class ExportService : IExportService
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
 
-    public ExportService(TaskDashDbContext db)
+    public ExportService(IDbContextFactory<TaskDashDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
+
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
 
     public string GetDatabasePath()
     {
@@ -34,7 +36,8 @@ public class ExportService : IExportService
 
     public async Task<string> ExportJsonAsync(string? targetPath = null)
     {
-        var tasks = await _db.Tasks
+        await using var db = CreateDb();
+        var tasks = await db.Tasks
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
@@ -86,7 +89,8 @@ public class ExportService : IExportService
 
     public async Task<string> ExportCsvAsync(string? targetPath = null)
     {
-        var instances = await _db.TaskInstances
+        await using var db = CreateDb();
+        var instances = await db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .AsNoTracking()

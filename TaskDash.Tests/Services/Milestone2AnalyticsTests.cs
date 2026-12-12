@@ -10,7 +10,8 @@ public class Milestone2AnalyticsTests
     [Fact]
     public async Task StatusDistribution_CountsByStatus()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             var task = new TaskItem
@@ -30,7 +31,7 @@ public class Milestone2AnalyticsTests
             );
             await ctx.SaveChangesAsync();
 
-            var svc = new AnalyticsService(ctx);
+            var svc = new AnalyticsService(factory);
             var dist = await svc.GetStatusDistributionAsync(today.AddDays(-7), today);
             Assert.Equal(1, dist.Completed);
             Assert.Equal(1, dist.Overdue);
@@ -40,14 +41,15 @@ public class Milestone2AnalyticsTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task WeekdayProductivity_ReturnsSevenBuckets()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             var task = new TaskItem
@@ -70,7 +72,7 @@ public class Milestone2AnalyticsTests
             });
             await ctx.SaveChangesAsync();
 
-            var svc = new AnalyticsService(ctx);
+            var svc = new AnalyticsService(factory);
             var days = await svc.GetWeekdayProductivityAsync(monday, monday.AddDays(6));
             Assert.Equal(7, days.Count);
             Assert.Equal("Mon", days[0].WeekdayName);
@@ -80,7 +82,7 @@ public class Milestone2AnalyticsTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }

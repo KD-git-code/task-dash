@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using TaskDash.Application.Common;
 using TaskDash.Application.Interfaces;
+using TaskDash.Application.Models;
 using TaskDash.Domain.Entities;
 using TaskDash.Infrastructure.Data;
 
@@ -7,18 +9,21 @@ namespace TaskDash.Application.Services;
 
 public class TaskService : ITaskService
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
     private readonly IRecurrenceEngine _recurrence;
 
-    public TaskService(TaskDashDbContext db, IRecurrenceEngine recurrence)
+    public TaskService(IDbContextFactory<TaskDashDbContext> dbFactory, IRecurrenceEngine recurrence)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _recurrence = recurrence;
     }
 
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
+
     public async Task<IEnumerable<TaskItem>> GetActiveTasksAsync()
     {
-        return await _db.Tasks
+        await using var db = CreateDb();
+        return await db.Tasks
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .Where(t => !t.IsArchived)
@@ -28,7 +33,8 @@ public class TaskService : ITaskService
 
     public async Task<TaskItem?> GetTaskByIdAsync(Guid id)
     {
-        return await _db.Tasks
+        await using var db = CreateDb();
+        return await db.Tasks
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
@@ -38,6 +44,7 @@ public class TaskService : ITaskService
 
     public async Task<TaskItem> CreateTaskAsync(TaskItem task)
     {
+        await using var db = CreateDb();
         if (task.Id == Guid.Empty)
             task.Id = Guid.NewGuid();
 
@@ -56,8 +63,8 @@ public class TaskService : ITaskService
             task.Recurrence.TaskId = task.Id;
         }
 
-        _db.Tasks.Add(task);
-        await _db.SaveChangesAsync();
+        db.Tasks.Add(task);
+        await db.SaveChangesAsync();
 
         // Horizon: one-time may need past deadline; recurring only from series start through near future
         DateTime genFrom;
@@ -87,9 +94,44 @@ public class TaskService : ITaskService
         return d.AddDays(-diff);
     }
 
+    public async Task<Result<TaskItem>> CreateFromWriteAsync(TaskWriteRequest request)
+    {
+        var validation = TaskWriteValidator.Validate(request);
+        if (!validation.Succeeded)
+            return Result<TaskItem>.Fail(validation.Errors);
+
+        var task = new TaskItem { Id = Guid.NewGuid() };
+        TaskWriteValidator.ApplyToEntity(request, task);
+        var created = await CreateTaskAsync(task);
+        if (!string.IsNullOrWhiteSpace(request.TagsText))
+            await SetTaskTagsAsync(created.Id, request.TagsText);
+        if (request.DependsOnTaskId is Guid dep && dep != Guid.Empty)
+            await AddDependencyAsync(created.Id, dep);
+        return Result<TaskItem>.Ok(created);
+    }
+
+    public async Task<Result> UpdateFromWriteAsync(TaskWriteRequest request)
+    {
+        if (request.Id is null || request.Id == Guid.Empty)
+            return Result.Fail("Task id is required for update.");
+        var validation = TaskWriteValidator.Validate(request);
+        if (!validation.Succeeded)
+            return Result.Fail(validation.Errors);
+
+        var existing = await GetTaskByIdAsync(request.Id.Value);
+        if (existing is null)
+            return Result.Fail("Task not found.");
+
+        TaskWriteValidator.ApplyToEntity(request, existing);
+        await UpdateTaskAsync(existing);
+        await SetTaskTagsAsync(existing.Id, request.TagsText);
+        return Result.Ok();
+    }
+
     public async Task UpdateTaskAsync(TaskItem task)
     {
-        var existing = await _db.Tasks
+        await using var db = CreateDb();
+        var existing = await db.Tasks
             .Include(t => t.Reminders)
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
@@ -109,7 +151,7 @@ public class TaskService : ITaskService
 
         // Replace reminders
         if (existing.Reminders.Count > 0)
-            _db.Reminders.RemoveRange(existing.Reminders);
+            db.Reminders.RemoveRange(existing.Reminders);
         if (task.Reminders != null)
         {
             foreach (var r in task.Reminders)
@@ -137,24 +179,24 @@ public class TaskService : ITaskService
         }
         else if (existing.Recurrence != null)
         {
-            _db.RecurrenceRules.Remove(existing.Recurrence);
+            db.RecurrenceRules.Remove(existing.Recurrence);
             existing.Recurrence = null;
         }
 
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         // Keep instances in sync with the new definition (calendar / today / analytics)
-        await SyncInstancesWithDefinitionAsync(existing);
+        await SyncInstancesWithDefinitionAsync(db, existing);
     }
 
     /// <summary>
     /// Removes future instances that no longer match the rule, then regenerates
     /// the near-term window. Historical completed/skipped instances are kept.
     /// </summary>
-    private async Task SyncInstancesWithDefinitionAsync(TaskItem task)
+    private async Task SyncInstancesWithDefinitionAsync(TaskDashDbContext db, TaskItem task)
     {
         // Reload with instances + recurrence for accurate ShouldOccurOn checks
-        var tracked = await _db.Tasks
+        var tracked = await db.Tasks
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
             .FirstOrDefaultAsync(t => t.Id == task.Id);
@@ -182,9 +224,9 @@ public class TaskService : ITaskService
             .ToList();
 
         if (toRemove.Count > 0)
-            _db.TaskInstances.RemoveRange(toRemove);
+            db.TaskInstances.RemoveRange(toRemove);
 
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         DateTime genFrom;
         DateTime genTo = horizon;
@@ -203,27 +245,30 @@ public class TaskService : ITaskService
 
     public async Task DeleteTaskAsync(Guid id)
     {
-        var task = await _db.Tasks.FindAsync(id);
+        await using var db = CreateDb();
+        var task = await db.Tasks.FindAsync(id);
         if (task == null) return;
 
         // Soft-delete preference: archive instead of hard delete to preserve history
         // For explicit delete we still remove (user choice)
-        _db.Tasks.Remove(task);
-        await _db.SaveChangesAsync();
+        db.Tasks.Remove(task);
+        await db.SaveChangesAsync();
     }
 
     public async Task ArchiveTaskAsync(Guid id)
     {
-        var task = await _db.Tasks.FindAsync(id);
+        await using var db = CreateDb();
+        var task = await db.Tasks.FindAsync(id);
         if (task == null) return;
         task.IsArchived = true;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<IEnumerable<TaskInstance>> GetInstancesForDateAsync(DateTime date)
     {
+        await using var db = CreateDb();
         var day = date.Date;
-        return await _db.TaskInstances
+        return await db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.ScheduledDate.Date == day && !i.Task.IsArchived)
@@ -234,10 +279,11 @@ public class TaskService : ITaskService
 
     public async Task<IEnumerable<TaskInstance>> GetOverdueInstancesAsync()
     {
+        await using var db = CreateDb();
         var today = DateTime.Today;
         var weekStart = StartOfWeekMonday(today);
 
-        var items = await _db.TaskInstances
+        var items = await db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.Task != null
@@ -266,9 +312,10 @@ public class TaskService : ITaskService
 
     public async Task<IEnumerable<TaskInstance>> GetUpcomingInstancesAsync(int daysAhead = 7)
     {
+        await using var db = CreateDb();
         var today = DateTime.Today;
         var end = today.AddDays(daysAhead);
-        return await _db.TaskInstances
+        return await db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.ScheduledDate.Date > today
@@ -282,7 +329,8 @@ public class TaskService : ITaskService
 
     public async Task CompleteInstanceAsync(Guid instanceId)
     {
-        var instance = await _db.TaskInstances
+        await using var db = CreateDb();
+        var instance = await db.TaskInstances
             .Include(i => i.Task)
             .FirstOrDefaultAsync(i => i.Id == instanceId);
         if (instance == null) return;
@@ -296,21 +344,23 @@ public class TaskService : ITaskService
             late = true;
 
         instance.Status = late ? CompletionStatus.CompletedLate : CompletionStatus.Completed;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task UncompleteInstanceAsync(Guid instanceId)
     {
-        var instance = await _db.TaskInstances.FindAsync(instanceId);
+        await using var db = CreateDb();
+        var instance = await db.TaskInstances.FindAsync(instanceId);
         if (instance == null) return;
         instance.Status = ResolveOpenStatus(instance.ScheduledDate, instance.TaskId);
         instance.CompletedAt = null;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task ReopenTaskAsDueTodayAsync(Guid taskId)
     {
-        var task = await _db.Tasks
+        await using var db = CreateDb();
+        var task = await db.Tasks
             .Include(t => t.Recurrence)
             .FirstOrDefaultAsync(t => t.Id == taskId);
         if (task == null) return;
@@ -320,10 +370,10 @@ public class TaskService : ITaskService
         if (task.Type == TaskType.OneTime)
             task.StartDate = today;
 
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
         await _recurrence.GenerateInstancesAsync(task, today, today);
 
-        var inst = await _db.TaskInstances
+        var inst = await db.TaskInstances
             .FirstOrDefaultAsync(i => i.TaskId == taskId && i.ScheduledDate.Date == today);
         if (inst != null)
         {
@@ -332,7 +382,7 @@ public class TaskService : ITaskService
         }
         else
         {
-            _db.TaskInstances.Add(new TaskInstance
+            db.TaskInstances.Add(new TaskInstance
             {
                 Id = Guid.NewGuid(),
                 TaskId = taskId,
@@ -340,16 +390,17 @@ public class TaskService : ITaskService
                 Status = CompletionStatus.Pending
             });
         }
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
         await RefreshOverdueStatusesAsync();
     }
 
     public async Task CloseTaskAsync(Guid taskId)
     {
+        await using var db = CreateDb();
         var today = DateTime.Today;
 
         // Prefer open instances (overdue / today / future open)
-        var open = await _db.TaskInstances
+        var open = await db.TaskInstances
             .Where(i => i.TaskId == taskId
                         && i.Status != CompletionStatus.Completed
                         && i.Status != CompletionStatus.CompletedLate
@@ -368,7 +419,7 @@ public class TaskService : ITaskService
         }
 
         // No open instance: if today is already completed, no-op (avoids UNIQUE crash)
-        var todayInst = await _db.TaskInstances
+        var todayInst = await db.TaskInstances
             .FirstOrDefaultAsync(i => i.TaskId == taskId && i.ScheduledDate.Date == today);
         if (todayInst != null)
         {
@@ -386,31 +437,34 @@ public class TaskService : ITaskService
             ScheduledDate = today,
             Status = CompletionStatus.Pending
         };
-        _db.TaskInstances.Add(inst);
-        await _db.SaveChangesAsync();
+        db.TaskInstances.Add(inst);
+        await db.SaveChangesAsync();
         await CompleteInstanceAsync(inst.Id);
     }
 
     public async Task SkipInstanceAsync(Guid instanceId)
     {
-        var instance = await _db.TaskInstances.FindAsync(instanceId);
+        await using var db = CreateDb();
+        var instance = await db.TaskInstances.FindAsync(instanceId);
         if (instance == null) return;
         instance.Status = CompletionStatus.Skipped;
         instance.CompletedAt = null;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task SetActualMinutesAsync(Guid instanceId, int? minutes)
     {
-        var instance = await _db.TaskInstances.FindAsync(instanceId);
+        await using var db = CreateDb();
+        var instance = await db.TaskInstances.FindAsync(instanceId);
         if (instance == null) return;
         instance.ActualMinutes = minutes is < 0 ? null : minutes;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task EnsureInstancesAroundTodayAsync(int daysBack = 14, int daysForward = 30)
     {
-        var tasks = await _db.Tasks
+        await using var db = CreateDb();
+        var tasks = await db.Tasks
             .Include(t => t.Recurrence)
             .Where(t => !t.IsArchived)
             .ToListAsync();
@@ -451,7 +505,8 @@ public class TaskService : ITaskService
     /// </summary>
     public async Task EnsureInstancesForMonthAsync(int year, int month, bool expandRecurring = false)
     {
-        var tasks = await _db.Tasks
+        await using var db = CreateDb();
+        var tasks = await db.Tasks
             .Include(t => t.Recurrence)
             .Where(t => !t.IsArchived)
             .ToListAsync();
@@ -502,10 +557,11 @@ public class TaskService : ITaskService
     /// </summary>
     public async Task RefreshOverdueStatusesAsync()
     {
+        await using var db = CreateDb();
         var now = DateTime.Now;
         var today = now.Date;
 
-        var open = await _db.TaskInstances
+        var open = await db.TaskInstances
             .Include(i => i.Task)
             .Where(i => i.Status == CompletionStatus.Pending || i.Status == CompletionStatus.Overdue)
             .Where(i => !i.Task.IsArchived)
@@ -523,7 +579,7 @@ public class TaskService : ITaskService
         }
 
         if (changed)
-            await _db.SaveChangesAsync();
+            await db.SaveChangesAsync();
     }
 
     private static CompletionStatus ResolveOpenStatus(DateTime scheduledDate, Guid unusedTaskId)
@@ -549,7 +605,8 @@ public class TaskService : ITaskService
 
     public async Task<IEnumerable<Category>> GetCategoriesAsync()
     {
-        return await _db.Categories
+        await using var db = CreateDb();
+        return await db.Categories
             .OrderBy(c => c.SortOrder)
             .ThenBy(c => c.Name)
             .ToListAsync();
@@ -557,7 +614,8 @@ public class TaskService : ITaskService
 
     public async Task<IEnumerable<TaskItem>> GetArchivedTasksAsync()
     {
-        return await _db.Tasks
+        await using var db = CreateDb();
+        return await db.Tasks
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .Where(t => t.IsArchived)
@@ -567,21 +625,23 @@ public class TaskService : ITaskService
 
     public async Task RestoreTaskAsync(Guid id)
     {
-        var task = await _db.Tasks.FindAsync(id);
+        await using var db = CreateDb();
+        var task = await db.Tasks.FindAsync(id);
         if (task == null) return;
         task.IsArchived = false;
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
         await _recurrence.GenerateInstancesAsync(task, DateTime.Today.AddDays(-7), DateTime.Today.AddDays(30));
     }
 
     public async Task<IEnumerable<TaskItem>> SearchTasksAsync(string query, bool includeArchived = false)
     {
+        await using var db = CreateDb();
         if (string.IsNullOrWhiteSpace(query))
             return includeArchived ? await GetActiveTasksAsync() : await GetActiveTasksAsync();
 
         var q = query.Trim().ToLowerInvariant();
 
-        var tasks = _db.Tasks
+        var tasks = db.Tasks
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .AsQueryable();
@@ -604,14 +664,16 @@ public class TaskService : ITaskService
 
     public async Task SetTaskTagsAsync(Guid taskId, string? tagsText)
     {
-        var task = await _db.Tasks.FindAsync(taskId);
+        await using var db = CreateDb();
+        var task = await db.Tasks.FindAsync(taskId);
         if (task == null) return;
-        await TagHelper.SetTagsAsync(_db, task, tagsText);
+        await TagHelper.SetTagsAsync(db, task, tagsText);
     }
 
     public async Task<string> GetTaskTagsTextAsync(Guid taskId)
     {
-        return await TagHelper.GetTagsTextAsync(_db, taskId);
+        await using var db = CreateDb();
+        return await TagHelper.GetTagsTextAsync(db, taskId);
     }
 
     // ------------------------------------------------------------------
@@ -624,7 +686,8 @@ public class TaskService : ITaskService
         TaskItem updatedDefinition,
         RecurrenceEditScope scope)
     {
-        var task = await _db.Tasks
+        await using var db = CreateDb();
+        var task = await db.Tasks
             .Include(t => t.Recurrence)
             .Include(t => t.Reminders)
             .Include(t => t.Instances)
@@ -654,11 +717,11 @@ public class TaskService : ITaskService
                     Notes = updatedDefinition.Notes,
                     IsArchived = false
                 };
-                _db.Tasks.Add(oneTime);
+                db.Tasks.Add(oneTime);
 
                 // Move completion state to the new one-time instance
-                _db.TaskInstances.Remove(instance);
-                _db.TaskInstances.Add(new TaskInstance
+                db.TaskInstances.Remove(instance);
+                db.TaskInstances.Add(new TaskInstance
                 {
                     TaskId = oneTime.Id,
                     ScheduledDate = instance.ScheduledDate,
@@ -666,7 +729,7 @@ public class TaskService : ITaskService
                     CompletedAt = instance.CompletedAt,
                     Notes = instance.Notes
                 });
-                await _db.SaveChangesAsync();
+                await db.SaveChangesAsync();
                 break;
             }
 
@@ -684,7 +747,7 @@ public class TaskService : ITaskService
 
                 // Delete future instances of the old series (keep past + the split instance will be recreated)
                 var future = task.Instances.Where(i => i.ScheduledDate.Date >= splitDate).ToList();
-                _db.TaskInstances.RemoveRange(future);
+                db.TaskInstances.RemoveRange(future);
 
                 // Create a new series starting at splitDate with the updated definition
                 var newTask = new TaskItem
@@ -721,8 +784,8 @@ public class TaskService : ITaskService
                     newTask.Type = TaskType.Daily;
                 }
 
-                _db.Tasks.Add(newTask);
-                await _db.SaveChangesAsync();
+                db.Tasks.Add(newTask);
+                await db.SaveChangesAsync();
                 await _recurrence.GenerateInstancesAsync(newTask, splitDate, DateTime.Today.AddDays(30));
                 break;
             }
@@ -741,8 +804,8 @@ public class TaskService : ITaskService
                 task.Notes = updatedDefinition.Notes;
                 task.EstimatedMinutes = updatedDefinition.EstimatedMinutes;
                 // Ensure EF tracks scalar change (some SQLite paths skip unmodified nulls)
-                _db.Entry(task).Property(x => x.EstimatedMinutes).IsModified = true;
-                _db.Entry(task).Property(x => x.Title).IsModified = true;
+                db.Entry(task).Property(x => x.EstimatedMinutes).IsModified = true;
+                db.Entry(task).Property(x => x.Title).IsModified = true;
 
                 if (updatedDefinition.Type == TaskType.CustomRecurring && updatedDefinition.Recurrence != null)
                 {
@@ -760,7 +823,7 @@ public class TaskService : ITaskService
                 else if (task.Recurrence != null)
                 {
                     // Switching to OneTime or Daily — drop the custom rule
-                    _db.RecurrenceRules.Remove(task.Recurrence);
+                    db.RecurrenceRules.Remove(task.Recurrence);
                     task.Recurrence = null;
                 }
 
@@ -768,7 +831,7 @@ public class TaskService : ITaskService
                 if (updatedDefinition.Reminders != null)
                 {
                     if (task.Reminders.Count > 0)
-                        _db.Reminders.RemoveRange(task.Reminders);
+                        db.Reminders.RemoveRange(task.Reminders);
                     foreach (var r in updatedDefinition.Reminders)
                     {
                         r.TaskId = task.Id;
@@ -776,8 +839,8 @@ public class TaskService : ITaskService
                     }
                 }
 
-                await _db.SaveChangesAsync();
-                await SyncInstancesWithDefinitionAsync(task);
+                await db.SaveChangesAsync();
+                await SyncInstancesWithDefinitionAsync(db, task);
                 break;
             }
         }
@@ -789,7 +852,8 @@ public class TaskService : ITaskService
         RecurrenceEditScope scope,
         bool hardDelete = false)
     {
-        var task = await _db.Tasks
+        await using var db = CreateDb();
+        var task = await db.Tasks
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
             .FirstOrDefaultAsync(t => t.Id == taskId);
@@ -802,8 +866,8 @@ public class TaskService : ITaskService
                 if (!instanceId.HasValue) return;
                 var instance = task.Instances.FirstOrDefault(i => i.Id == instanceId.Value);
                 if (instance == null) return;
-                _db.TaskInstances.Remove(instance);
-                await _db.SaveChangesAsync();
+                db.TaskInstances.Remove(instance);
+                await db.SaveChangesAsync();
                 break;
             }
 
@@ -818,8 +882,8 @@ public class TaskService : ITaskService
                     task.Recurrence.EndDate = splitDate.AddDays(-1);
 
                 var future = task.Instances.Where(i => i.ScheduledDate.Date >= splitDate).ToList();
-                _db.TaskInstances.RemoveRange(future);
-                await _db.SaveChangesAsync();
+                db.TaskInstances.RemoveRange(future);
+                await db.SaveChangesAsync();
                 break;
             }
 
@@ -829,7 +893,7 @@ public class TaskService : ITaskService
                 if (hardDelete)
                 {
                     // Cascade will remove instances, recurrence, reminders
-                    _db.Tasks.Remove(task);
+                    db.Tasks.Remove(task);
                 }
                 else
                 {
@@ -837,7 +901,7 @@ public class TaskService : ITaskService
                     if (task.Recurrence != null)
                         task.Recurrence.EndDate = DateTime.Today.AddDays(-1);
                 }
-                await _db.SaveChangesAsync();
+                await db.SaveChangesAsync();
                 break;
             }
         }
@@ -849,39 +913,42 @@ public class TaskService : ITaskService
 
     public async Task AddDependencyAsync(Guid dependentTaskId, Guid prerequisiteTaskId)
     {
+        await using var db = CreateDb();
         if (dependentTaskId == prerequisiteTaskId)
             throw new InvalidOperationException("A task cannot depend on itself.");
 
         // Prevent simple cycles: prerequisite must not already depend (directly) on dependent
-        var reverseExists = await _db.TaskDependencies
+        var reverseExists = await db.TaskDependencies
             .AnyAsync(d => d.DependentTaskId == prerequisiteTaskId && d.PrerequisiteTaskId == dependentTaskId);
         if (reverseExists)
             throw new InvalidOperationException("Adding this dependency would create a cycle.");
 
-        var exists = await _db.TaskDependencies
+        var exists = await db.TaskDependencies
             .AnyAsync(d => d.DependentTaskId == dependentTaskId && d.PrerequisiteTaskId == prerequisiteTaskId);
         if (exists) return;
 
-        _db.TaskDependencies.Add(new TaskDependency
+        db.TaskDependencies.Add(new TaskDependency
         {
             DependentTaskId = dependentTaskId,
             PrerequisiteTaskId = prerequisiteTaskId
         });
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task RemoveDependencyAsync(Guid dependentTaskId, Guid prerequisiteTaskId)
     {
-        var link = await _db.TaskDependencies
+        await using var db = CreateDb();
+        var link = await db.TaskDependencies
             .FirstOrDefaultAsync(d => d.DependentTaskId == dependentTaskId && d.PrerequisiteTaskId == prerequisiteTaskId);
         if (link == null) return;
-        _db.TaskDependencies.Remove(link);
-        await _db.SaveChangesAsync();
+        db.TaskDependencies.Remove(link);
+        await db.SaveChangesAsync();
     }
 
     public async Task<IReadOnlyList<TaskItem>> GetPrerequisitesAsync(Guid taskId)
     {
-        return await _db.TaskDependencies
+        await using var db = CreateDb();
+        return await db.TaskDependencies
             .Where(d => d.DependentTaskId == taskId)
             .Include(d => d.PrerequisiteTask)
                 .ThenInclude(t => t.Category)
@@ -891,7 +958,8 @@ public class TaskService : ITaskService
 
     public async Task<IReadOnlyList<TaskItem>> GetDependentsAsync(Guid taskId)
     {
-        return await _db.TaskDependencies
+        await using var db = CreateDb();
+        return await db.TaskDependencies
             .Where(d => d.PrerequisiteTaskId == taskId)
             .Include(d => d.DependentTask)
                 .ThenInclude(t => t.Category)
@@ -901,9 +969,10 @@ public class TaskService : ITaskService
 
     public async Task<bool> IsBlockedAsync(Guid taskId)
     {
+        await using var db = CreateDb();
         // A task is blocked if any prerequisite has no completed instance
         // (for one-time: the single instance; for recurring we consider the series "done" only if latest is completed — simplified: any incomplete prerequisite instance that is overdue or pending counts)
-        var prereqIds = await _db.TaskDependencies
+        var prereqIds = await db.TaskDependencies
             .Where(d => d.DependentTaskId == taskId)
             .Select(d => d.PrerequisiteTaskId)
             .ToListAsync();
@@ -912,7 +981,7 @@ public class TaskService : ITaskService
 
         foreach (var pid in prereqIds)
         {
-            var hasCompleted = await _db.TaskInstances
+            var hasCompleted = await db.TaskInstances
                 .AnyAsync(i => i.TaskId == pid && i.Status == CompletionStatus.Completed);
             if (!hasCompleted)
                 return true; // at least one prerequisite never completed
@@ -926,7 +995,8 @@ public class TaskService : ITaskService
 
     public async Task<IEnumerable<TaskItem>> FilterTasksAsync(TaskFilter filter)
     {
-        var q = _db.Tasks
+        await using var db = CreateDb();
+        var q = db.Tasks
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .Include(t => t.TaskTags)

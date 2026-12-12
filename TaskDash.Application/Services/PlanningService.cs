@@ -7,24 +7,27 @@ namespace TaskDash.Application.Services;
 
 public class PlanningService : IPlanningService
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
     private readonly ITaskService _taskService;
 
-    public PlanningService(TaskDashDbContext db, ITaskService taskService)
+    public PlanningService(IDbContextFactory<TaskDashDbContext> dbFactory, ITaskService taskService)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _taskService = taskService;
     }
 
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
+
     public async Task<IReadOnlyList<TaskInstance>> GetInstancesForMonthAsync(int year, int month)
     {
+        await using var db = CreateDb();
         var start = new DateTime(year, month, 1);
         var end = start.AddMonths(1).AddDays(-1);
 
         var expand = false;
         try
         {
-            var settings = await _db.AppSettings.AsNoTracking()
+            var settings = await db.AppSettings.AsNoTracking()
                 .FirstOrDefaultAsync(x => x.Id == TaskDash.Domain.Entities.AppSettings.DefaultId);
             expand = settings?.CalendarExpandRecurring ?? false;
         }
@@ -32,7 +35,7 @@ public class PlanningService : IPlanningService
 
         await _taskService.EnsureInstancesForMonthAsync(year, month, expand);
 
-        var list = await _db.TaskInstances
+        var list = await db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.Task != null
@@ -59,6 +62,7 @@ public class PlanningService : IPlanningService
 
     public async Task<IReadOnlyList<TaskInstance>> GetInstancesForWeekAsync(DateTime anyDayInWeek, bool weekStartsOnMonday = true)
     {
+        await using var db = CreateDb();
         var d = anyDayInWeek.Date;
         int diff = weekStartsOnMonday
             ? ((int)d.DayOfWeek + 6) % 7
@@ -70,7 +74,7 @@ public class PlanningService : IPlanningService
             daysBack: Math.Max(0, (DateTime.Today - start).Days) + 2,
             daysForward: Math.Max(0, (end - DateTime.Today).Days) + 2);
 
-        return await _db.TaskInstances
+        return await db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.Task != null

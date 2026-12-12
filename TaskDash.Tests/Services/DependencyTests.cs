@@ -10,10 +10,12 @@ public class DependencyTests
 {
     private static async Task<(TaskDash.Infrastructure.Data.TaskDashDbContext ctx, Microsoft.Data.Sqlite.SqliteConnection conn, TaskService svc)> SetupAsync()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+        // Do not dispose ctx here — callers use it after SetupAsync returns.
+        var ctx = factory.CreateDbContext();
         await TestDataSeeder.SeedAsync(ctx, DateTime.Today);
-        var engine = new RecurrenceEngine(ctx);
-        var svc = new TaskService(ctx, engine);
+        var engine = new RecurrenceEngine(factory);
+        var svc = new TaskService(factory, engine);
         return (ctx, conn, svc);
     }
 
@@ -35,8 +37,9 @@ public class DependencyTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -51,8 +54,9 @@ public class DependencyTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -68,8 +72,9 @@ public class DependencyTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -90,8 +95,9 @@ public class DependencyTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -107,8 +113,9 @@ public class DependencyTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -125,8 +132,9 @@ public class DependencyTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 }

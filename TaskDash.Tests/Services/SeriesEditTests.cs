@@ -10,10 +10,12 @@ public class SeriesEditTests
 {
     private static async Task<(TaskDash.Infrastructure.Data.TaskDashDbContext ctx, Microsoft.Data.Sqlite.SqliteConnection conn, TaskService svc)> SetupAsync()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+        // Do not dispose ctx here — callers use it after SetupAsync returns.
+        var ctx = factory.CreateDbContext();
         await TestDataSeeder.SeedAsync(ctx, DateTime.Today);
-        var engine = new RecurrenceEngine(ctx);
-        var svc = new TaskService(ctx, engine);
+        var engine = new RecurrenceEngine(factory);
+        var svc = new TaskService(factory, engine);
         return (ctx, conn, svc);
     }
 
@@ -29,6 +31,7 @@ public class SeriesEditTests
 
             await svc.DeleteRecurringAsync(workoutId, one.Id, RecurrenceEditScope.ThisOccurrenceOnly);
 
+            ctx.ChangeTracker.Clear();
             var instancesAfter = ctx.TaskInstances.Count(i => i.TaskId == workoutId);
             Assert.Equal(instancesBefore - 1, instancesAfter);
             Assert.False(ctx.TaskInstances.Any(i => i.Id == one.Id));
@@ -37,8 +40,9 @@ public class SeriesEditTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -53,6 +57,7 @@ public class SeriesEditTests
 
             await svc.DeleteRecurringAsync(workoutId, todayInst.Id, RecurrenceEditScope.ThisAndFuture);
 
+            ctx.ChangeTracker.Clear();
             var futureCount = ctx.TaskInstances.Count(i =>
                 i.TaskId == workoutId && i.ScheduledDate.Date >= DateTime.Today);
             Assert.Equal(0, futureCount);
@@ -64,8 +69,9 @@ public class SeriesEditTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -78,14 +84,16 @@ public class SeriesEditTests
             var workoutId = TestDataSeeder.DailyWorkoutId;
             await svc.DeleteRecurringAsync(workoutId, null, RecurrenceEditScope.EntireSeries, hardDelete: false);
 
+            ctx.ChangeTracker.Clear();
             var task = await ctx.Tasks.FindAsync(workoutId);
             Assert.NotNull(task);
             Assert.True(task!.IsArchived);
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 
@@ -107,6 +115,7 @@ public class SeriesEditTests
 
             await svc.UpdateRecurringTaskAsync(workoutId, todayInst.Id, updated, RecurrenceEditScope.ThisOccurrenceOnly);
 
+            ctx.ChangeTracker.Clear();
             // Original series no longer has today's instance
             Assert.False(ctx.TaskInstances.Any(i => i.TaskId == workoutId && i.ScheduledDate.Date == DateTime.Today));
 
@@ -117,8 +126,9 @@ public class SeriesEditTests
         }
         finally
         {
-            conn.Dispose();
             ctx.Dispose();
+            conn.Dispose();
+            
         }
     }
 }

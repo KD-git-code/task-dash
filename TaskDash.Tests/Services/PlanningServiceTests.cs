@@ -10,13 +10,14 @@ public class PlanningServiceTests
     [Fact]
     public async Task GetInstancesForWeek_ReturnsOnlyNonArchived_WithTaskLoaded()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             await TestDataSeeder.SeedAsync(ctx, DateTime.Today);
-            var engine = new RecurrenceEngine(ctx);
-            var taskSvc = new TaskService(ctx, engine);
-            var planning = new PlanningService(ctx, taskSvc);
+            var engine = new RecurrenceEngine(factory);
+            var taskSvc = new TaskService(factory, engine);
+            var planning = new PlanningService(factory, taskSvc);
 
             var weekStart = DateTime.Today.AddDays(-((int)DateTime.Today.DayOfWeek + 6) % 7);
             var list = (await planning.GetInstancesForWeekAsync(weekStart)).ToList();
@@ -30,20 +31,20 @@ public class PlanningServiceTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task GetInstancesForWeek_EmptyWeekStillReturnsEmptyList_NotNull()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
         try
         {
             // No seed — empty DB except categories from HasData
-            var engine = new RecurrenceEngine(ctx);
-            var taskSvc = new TaskService(ctx, engine);
-            var planning = new PlanningService(ctx, taskSvc);
+            var engine = new RecurrenceEngine(factory);
+            var taskSvc = new TaskService(factory, engine);
+            var planning = new PlanningService(factory, taskSvc);
 
             var farFuture = new DateTime(2099, 1, 5); // a Monday
             var list = await planning.GetInstancesForWeekAsync(farFuture);
@@ -53,7 +54,7 @@ public class PlanningServiceTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }

@@ -7,20 +7,23 @@ namespace TaskDash.Application.Services;
 
 public class AnalyticsService : IAnalyticsService
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
 
-    public AnalyticsService(TaskDashDbContext db)
+    public AnalyticsService(IDbContextFactory<TaskDashDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
+
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
 
     public async Task<PeriodSummary> GetSummaryAsync(DateTime? from = null, DateTime? to = null)
     {
+        await using var db = CreateDb();
         var start = (from ?? DateTime.Today.AddDays(-30)).Date;
         var end = (to ?? DateTime.Today).Date;
         var today = DateTime.Today;
 
-        var instances = await _db.TaskInstances
+        var instances = await db.TaskInstances
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
@@ -32,7 +35,7 @@ public class AnalyticsService : IAnalyticsService
             i.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate);
         var overdue = instances.Count(i => i.Status == CompletionStatus.Overdue);
 
-        var activeDefs = await _db.Tasks.CountAsync(t => !t.IsArchived);
+        var activeDefs = await db.Tasks.CountAsync(t => !t.IsArchived);
         var todayInstances = instances.Where(i => i.ScheduledDate.Date == today).ToList();
 
         return new PeriodSummary
@@ -49,10 +52,11 @@ public class AnalyticsService : IAnalyticsService
 
     public async Task<IReadOnlyList<DailyStat>> GetDailyStatsAsync(DateTime from, DateTime to)
     {
+        await using var db = CreateDb();
         var start = from.Date;
         var end = to.Date;
 
-        var instances = await _db.TaskInstances
+        var instances = await db.TaskInstances
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
@@ -82,10 +86,11 @@ public class AnalyticsService : IAnalyticsService
     public async Task<IReadOnlyDictionary<string, double>> GetCategoryCompletionRatesAsync(
         DateTime from, DateTime to)
     {
+        await using var db = CreateDb();
         var start = from.Date;
         var end = to.Date;
 
-        var instances = await _db.TaskInstances
+        var instances = await db.TaskInstances
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.ScheduledDate.Date >= start
@@ -109,9 +114,10 @@ public class AnalyticsService : IAnalyticsService
 
     public async Task<StatusDistribution> GetStatusDistributionAsync(DateTime from, DateTime to)
     {
+        await using var db = CreateDb();
         var start = from.Date;
         var end = to.Date;
-        var instances = await _db.TaskInstances
+        var instances = await db.TaskInstances
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
@@ -144,9 +150,10 @@ public class AnalyticsService : IAnalyticsService
     public async Task<IReadOnlyList<WeekdayProductivity>> GetWeekdayProductivityAsync(
         DateTime from, DateTime to)
     {
+        await using var db = CreateDb();
         var start = from.Date;
         var end = to.Date;
-        var instances = await _db.TaskInstances
+        var instances = await db.TaskInstances
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end

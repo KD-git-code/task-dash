@@ -16,7 +16,7 @@
                     Click="AddTask_Click" VerticalAlignment="Center"/>
         </DockPanel>
 
-        <Border Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,12">
+        <Border x:Name="ProgressCard" Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,12">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>

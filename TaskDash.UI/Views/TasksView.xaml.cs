@@ -12,19 +12,37 @@ public partial class TasksView : UserControl
 {
     private readonly ITaskService _taskService;
     private System.Windows.Threading.DispatcherTimer? _searchTimer;
+    private bool _stale = true;
 
     public TasksView()
     {
         InitializeComponent();
         _taskService = App.Services.GetRequiredService<ITaskService>();
-        Loaded += async (_, _) => await RefreshAsync();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
         AppEvents.DataChanged += OnDataChanged;
-        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+        if (_stale)
+            await RefreshAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
+        _stale = true;
     }
 
     private async void OnDataChanged()
     {
-        if (!IsLoaded) return;
+        if (!IsLoaded)
+        {
+            _stale = true;
+            return;
+        }
         await RefreshAsync();
     }
 
@@ -150,6 +168,7 @@ public partial class TasksView : UserControl
         TaskList.ItemsSource = rows;
         if (EmptyState != null)
             EmptyState.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        _stale = false;
     }
 
     private static TaskRow ToRow(TaskItem t)

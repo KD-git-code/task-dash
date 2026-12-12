@@ -12,33 +12,46 @@ public class AppSettings
     // Notifications
     public bool NotificationsEnabled { get; set; } = true;
     public bool QuietHoursEnabled { get; set; }
-    /// <summary>Minutes from midnight (0–1439). Example: 22:00 = 1320.</summary>
     public int QuietHoursStartMinutes { get; set; } = 22 * 60;
-    /// <summary>Minutes from midnight. Example: 07:00 = 420. Can be less than start (spans midnight).</summary>
     public int QuietHoursEndMinutes { get; set; } = 7 * 60;
 
     // Automatic JSON backups
     public bool AutoBackupEnabled { get; set; } = true;
-    /// <summary>How many automatic JSON snapshots to keep (default 3).</summary>
     public int AutoBackupRetainCount { get; set; } = 3;
     public DateTime? LastAutoBackupAt { get; set; }
 
-    /// <summary>
-    /// Selected UI colour theme id (see ThemeManager). Defaults to "midnight-indigo".
-    /// </summary>
     public string ThemeId { get; set; } = "midnight-indigo";
-
-    /// <summary>
-    /// When true, calendar may generate recurring/daily instances far outside the
-    /// visible month (historical + long future). When false (default), calendar
-    /// only materialises the viewed month.
-    /// </summary>
     public bool CalendarExpandRecurring { get; set; }
-
-    /// <summary>comfortable | compact — drives spacing/row density resources.</summary>
     public string UiDensity { get; set; } = "comfortable";
-
-    /// <summary>When true and supported, main window uses Windows 11 Mica backdrop.</summary>
     public bool UseMicaBackdrop { get; set; } = true;
-}
 
+    // ---- M3 interaction / motion / a11y ----
+
+    /// <summary>When false, all motion services no-op (instant state).</summary>
+    public bool AnimationsEnabled { get; set; } = true;
+
+    /// <summary>Page enter/exit transition duration in ms (clamped ~80–400). Default matches prior in-fade.</summary>
+    public int PageTransitionMs { get; set; } = 160;
+
+    /// <summary>100 | 125 | 150 — scales UI via layout transform + font tokens.</summary>
+    public int UiScalePercent { get; set; } = 100;
+
+    /// <summary>bottom-right | bottom-left | top-right | top-left</summary>
+    public string ToastPosition { get; set; } = "bottom-right";
+
+    /// <summary>Last main view tag: Today, Tasks, Planning, Calendar, Analytics, Settings</summary>
+    public string LastView { get; set; } = "Today";
+
+    public double WindowWidth { get; set; } = 1180;
+    public double WindowHeight { get; set; } = 720;
+    // 0 = unset (do not restore position). Avoid NaN: SQLite/EF seed reject non-finite REAL values.
+    public double WindowLeft { get; set; } = 0;
+    public double WindowTop { get; set; } = 0;
+    public bool WindowMaximized { get; set; }
+
+    /// <summary>Serialized Tasks filter snapshot (simple string, optional).</summary>
+    public string? TasksFilterJson { get; set; }
+
+    /// <summary>Global hotkey to restore from tray, e.g. "Ctrl+Shift+T". Empty = disabled.</summary>
+    public string RestoreHotkey { get; set; } = "Ctrl+Shift+T";
+}

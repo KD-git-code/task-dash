@@ -1,186 +1,174 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Serilog;
 using TaskDash.Application.Interfaces;
 using TaskDash.Application.Services;
 using TaskDash.Infrastructure.Data;
+using TaskDash.UI.Commands;
+using TaskDash.UI.Motion;
+using TaskDash.UI.Navigation;
 using TaskDash.UI.Services;
 using TaskDash.UI.Themes;
+using TaskDash.UI.Toasts;
 
 namespace TaskDash.UI;
 
 public partial class App : System.Windows.Application
 {
     public static IServiceProvider Services { get; private set; } = null!;
-    private DispatcherTimer? _reminderTimer;
+    private BackgroundWorkHost? _background;
 
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
 
-        var services = new ServiceCollection();
-
-        var dbPath = System.IO.Path.Combine(
+        var appData = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "TaskDash", "taskdash.db");
+            "TaskDash");
+        Directory.CreateDirectory(appData);
+        var dbPath = Path.Combine(appData, "taskdash.db");
+        var logDir = Path.Combine(appData, "logs");
+        Directory.CreateDirectory(logDir);
 
-        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(dbPath)!);
+        Log.Logger = new LoggerConfiguration()
+            .MinimumLevel.Information()
+            .Enrich.FromLogContext()
+            .WriteTo.File(
+                Path.Combine(logDir, "taskdash-.log"),
+                rollingInterval: RollingInterval.Day,
+                retainedFileCountLimit: 14,
+                outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}")
+            .CreateLogger();
 
-        services.AddDbContext<TaskDashDbContext>(options =>
+        var services = new ServiceCollection();
+        services.AddLogging(b => b.AddSerilog(Log.Logger, dispose: false));
+
+        services.AddDbContextFactory<TaskDashDbContext>(options =>
             options.UseSqlite($"Data Source={dbPath}"));
+        // Optional scoped context for code that still resolves TaskDashDbContext directly
+        services.AddScoped(sp =>
+            sp.GetRequiredService<IDbContextFactory<TaskDashDbContext>>().CreateDbContext());
 
-        services.AddScoped<IRecurrenceEngine, RecurrenceEngine>();
-        services.AddScoped<ITaskService, TaskService>();
-        services.AddScoped<IAnalyticsService, AnalyticsService>();
-        services.AddScoped<IExportService, ExportService>();
-        services.AddScoped<IReminderMonitor, ReminderMonitor>();
-        services.AddScoped<IPlanningService, PlanningService>();
-        services.AddScoped<ISettingsService, SettingsService>();
-        services.AddScoped<IBackupService, BackupService>();
+        // Transient: services own short-lived contexts via IDbContextFactory; UI resolves from root provider.
+        services.AddTransient<IRecurrenceEngine, RecurrenceEngine>();
+        services.AddTransient<ITaskService, TaskService>();
+        services.AddTransient<IAnalyticsService, AnalyticsService>();
+        services.AddTransient<IExportService, ExportService>();
+        services.AddTransient<IReminderMonitor, ReminderMonitor>();
+        services.AddTransient<IPlanningService, PlanningService>();
+        services.AddTransient<ISettingsService, SettingsService>();
+        services.AddTransient<IBackupService, BackupService>();
+        services.AddSingleton<IMotionService, MotionService>();
+        services.AddSingleton<IToastService, ToastService>();
+        services.AddSingleton<CommandPaletteService>();
+        services.AddSingleton<INavigationService, NavigationService>();
+        services.AddSingleton<BackgroundWorkHost>();
 
         Services = services.BuildServiceProvider();
+        var log = Services.GetRequiredService<ILoggerFactory>().CreateLogger("TaskDash.App");
 
-        // Native toast activation (Complete / Snooze / Open) even when app is in background
         WindowsToastService.EnsureActivationHandler();
-
-        // Automatic JSON backup (keeps latest N snapshots)
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(5000);
-                using var scope = Services.CreateScope();
-                var backup = scope.ServiceProvider.GetRequiredService<IBackupService>();
-                await backup.RunAutoBackupIfDueAsync();
-            }
-            catch { }
-        });
 
         string? preferredTheme = null;
         using (var scope = Services.CreateScope())
         {
-            var db = scope.ServiceProvider.GetRequiredService<TaskDashDbContext>();
-            db.Database.EnsureCreated();
-            TryAddReminderColumns(db);
+            var db = scope.ServiceProvider.GetRequiredService<IDbContextFactory<TaskDashDbContext>>().CreateDbContext();
+            try
+            {
+                try
+                {
+                    db.Database.Migrate();
+                    log.LogInformation("Database migrated");
+                }
+                catch (Exception ex)
+                {
+                    log.LogWarning(ex, "Migrate failed — will attempt schema repair / recreate");
+                }
 
-            // Load preferred theme early so the first window paints correctly
+                // Migrate can succeed (or no-op) while the physical schema is still incomplete
+                // when __EFMigrationsHistory is ahead of the real tables (common after ad-hoc
+                // ALTERs or a partially applied M4 migration). Repair additively first.
+                var schemaOk = SqliteSchemaGuard
+                    .EnsureCurrentSchemaAsync(db, log)
+                    .GetAwaiter()
+                    .GetResult();
+
+                if (!schemaOk)
+                {
+                    log.LogWarning("Schema repair failed — backing up and recreating database");
+                    try
+                    {
+                        db.Dispose();
+                        SqliteSchemaGuard.TryBackupDatabaseFile(dbPath, log);
+                        // New context after dispose; factory still points at same path
+                        db = scope.ServiceProvider
+                            .GetRequiredService<IDbContextFactory<TaskDashDbContext>>()
+                            .CreateDbContext();
+                        db.Database.EnsureDeleted();
+                        db.Database.Migrate();
+                        schemaOk = SqliteSchemaGuard
+                            .EnsureCurrentSchemaAsync(db, log)
+                            .GetAwaiter()
+                            .GetResult();
+                        if (!schemaOk)
+                            log.LogError("Database recreate left schema invalid");
+                    }
+                    catch (Exception ex2)
+                    {
+                        log.LogError(ex2, "Database recreate failed");
+                    }
+                }
+            }
+            finally
+            {
+                try { db.Dispose(); } catch { /* already disposed on recreate path */ }
+            }
+
             try
             {
                 var settings = scope.ServiceProvider.GetRequiredService<ISettingsService>();
                 var s = settings.GetAsync().GetAwaiter().GetResult();
                 preferredTheme = s.ThemeId;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                log.LogWarning(ex, "Failed to load settings at startup");
+            }
         }
 
         ThemeManager.Initialize(preferredTheme);
-            try
-            {
-                using var scope2 = Services.CreateScope();
-                var settings2 = scope2.ServiceProvider.GetRequiredService<ISettingsService>();
-                var s2 = settings2.GetAsync().GetAwaiter().GetResult();
-                DensityManager.Apply(s2.UiDensity);
-            }
-            catch { DensityManager.Apply("comfortable"); }
-
-        _reminderTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
-        _reminderTimer.Tick += async (_, _) => await CheckRemindersAsync();
-        _reminderTimer.Start();
-
-        Dispatcher.BeginInvoke(async () =>
-        {
-            await Task.Delay(3000);
-            await CheckRemindersAsync();
-        });
-    }
-
-    private static void TryAddReminderColumns(TaskDashDbContext db)
-    {
-        // Best-effort schema upgrades for existing installs (EnsureCreated does not alter)
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE Reminders ADD COLUMN LastTriggeredAt TEXT NULL"); } catch { }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE Reminders ADD COLUMN SnoozeUntil TEXT NULL"); } catch { }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE RecurrenceRules ADD COLUMN MonthlyMode INTEGER NOT NULL DEFAULT 0"); } catch { }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE RecurrenceRules ADD COLUMN Weekday INTEGER NULL"); } catch { }
         try
         {
-            db.Database.ExecuteSqlRaw(@"
-CREATE TABLE IF NOT EXISTS TaskDependencies (
-    Id TEXT NOT NULL PRIMARY KEY,
-    DependentTaskId TEXT NOT NULL,
-    PrerequisiteTaskId TEXT NOT NULL,
-    FOREIGN KEY (DependentTaskId) REFERENCES Tasks(Id) ON DELETE CASCADE,
-    FOREIGN KEY (PrerequisiteTaskId) REFERENCES Tasks(Id) ON DELETE RESTRICT
-);
-CREATE UNIQUE INDEX IF NOT EXISTS IX_TaskDependencies_Dependent_Prerequisite
-    ON TaskDependencies (DependentTaskId, PrerequisiteTaskId);");
-        }
-        catch { }
-    
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE Tasks ADD COLUMN EstimatedMinutes INTEGER NULL"); } catch { }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE TaskInstances ADD COLUMN ActualMinutes INTEGER NULL"); } catch { }
-        try
-        {
-            db.Database.ExecuteSqlRaw(@"
-CREATE TABLE IF NOT EXISTS AppSettings (
-    Id TEXT NOT NULL PRIMARY KEY,
-    NotificationsEnabled INTEGER NOT NULL DEFAULT 1,
-    QuietHoursEnabled INTEGER NOT NULL DEFAULT 0,
-    QuietHoursStartMinutes INTEGER NOT NULL DEFAULT 1320,
-    QuietHoursEndMinutes INTEGER NOT NULL DEFAULT 420,
-    AutoBackupEnabled INTEGER NOT NULL DEFAULT 1,
-    AutoBackupRetainCount INTEGER NOT NULL DEFAULT 3,
-    LastAutoBackupAt TEXT NULL
-);");
-        }
-        catch { }
-        try
-        {
-            db.Database.ExecuteSqlRaw(
-                "INSERT OR IGNORE INTO AppSettings (Id, NotificationsEnabled, QuietHoursEnabled, QuietHoursStartMinutes, QuietHoursEndMinutes, AutoBackupEnabled, AutoBackupRetainCount) VALUES ('00000000-0000-0000-0000-000000000001', 1, 0, 1320, 420, 1, 3)");
-        }
-        catch { }
-
-        // Theme support (added after initial schema)
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN ThemeId TEXT NOT NULL DEFAULT 'midnight-indigo'"); } catch { }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN CalendarExpandRecurring INTEGER NOT NULL DEFAULT 0"); } catch { }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN UiDensity TEXT NOT NULL DEFAULT 'comfortable'"); } catch { }
-        try { db.Database.ExecuteSqlRaw("ALTER TABLE AppSettings ADD COLUMN UseMicaBackdrop INTEGER NOT NULL DEFAULT 1"); } catch { }
-    }
-    private async Task CheckRemindersAsync()
-    {
-        try
-        {
-            using var scope = Services.CreateScope();
-            var settings = scope.ServiceProvider.GetRequiredService<ISettingsService>();
-            if (await settings.AreNotificationsSuppressedAsync())
-                return;
-
-            var monitor = scope.ServiceProvider.GetRequiredService<IReminderMonitor>();
-            var due = await monitor.GetDueRemindersAsync();
-
-            foreach (var item in due)
-            {
-                WindowsToastService.ShowReminderToast(
-                    item.ReminderId,
-                    item.TaskId,
-                    item.InstanceId,
-                    item.TaskTitle,
-                    item.Message);
-                await monitor.MarkTriggeredAsync(item.ReminderId);
-            }
+            using var scope2 = Services.CreateScope();
+            var settings2 = scope2.ServiceProvider.GetRequiredService<ISettingsService>();
+            var s2 = settings2.GetAsync().GetAwaiter().GetResult();
+            DensityManager.Apply(s2.UiDensity);
+            UiScale.Apply(s2.UiScalePercent);
+            var motion = Services.GetRequiredService<IMotionService>();
+            motion.Enabled = s2.AnimationsEnabled;
         }
         catch
         {
+            DensityManager.Apply("comfortable");
+            UiScale.Apply(100);
         }
+
+        _background = Services.GetRequiredService<BackgroundWorkHost>();
+        _background.Start();
     }
 
     public static void ShowToast(string title, string body)
     {
         try
         {
-            Current.Dispatcher.Invoke(() =>
+            var app = System.Windows.Application.Current;
+            if (app == null) return;
+            app.Dispatcher.Invoke(() =>
             {
                 var text = new TextBlock
                 {
@@ -190,12 +178,12 @@ CREATE TABLE IF NOT EXISTS AppSettings (
                     FontSize = 13
                 };
 
-                var surfaceBrush = Current.Resources["Theme.Surface"] as System.Windows.Media.Brush
+                var surfaceBrush = app.Resources["Theme.Surface"] as System.Windows.Media.Brush
                                    ?? System.Windows.Media.Brushes.White;
-                var accentBrush = Current.Resources["Theme.Accent"] as System.Windows.Media.Brush
+                var accentBrush = app.Resources["Theme.Accent"] as System.Windows.Media.Brush
                                   ?? new System.Windows.Media.SolidColorBrush(
                                       System.Windows.Media.Color.FromRgb(0xF4, 0x3F, 0x5E));
-                var textBrush = Current.Resources["Theme.TextPrimary"] as System.Windows.Media.Brush;
+                var textBrush = app.Resources["Theme.TextPrimary"] as System.Windows.Media.Brush;
                 if (textBrush != null) text.Foreground = textBrush;
 
                 var border = new Border
@@ -248,7 +236,8 @@ CREATE TABLE IF NOT EXISTS AppSettings (
 
     protected override void OnExit(ExitEventArgs e)
     {
-        _reminderTimer?.Stop();
+        try { _background?.Dispose(); } catch { }
+        Log.CloseAndFlush();
         base.OnExit(e);
     }
 }

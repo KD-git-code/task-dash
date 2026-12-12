@@ -101,7 +101,18 @@ public class TaskDashDbContext : DbContext
             ThemeId = "midnight-indigo",
             CalendarExpandRecurring = false,
             UiDensity = "comfortable",
-            UseMicaBackdrop = true
+            UseMicaBackdrop = true,
+            AnimationsEnabled = true,
+            PageTransitionMs = 160,
+            UiScalePercent = 100,
+            ToastPosition = "bottom-right",
+            LastView = "Today",
+            WindowWidth = 1180,
+            WindowHeight = 720,
+            WindowLeft = 0,
+            WindowTop = 0,
+            WindowMaximized = false,
+            RestoreHotkey = "Ctrl+Shift+T"
         });
 
         // Seed default categories

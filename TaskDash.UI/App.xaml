@@ -30,6 +30,11 @@
             <SolidColorBrush x:Key="Theme.TextMuted" Color="#8B8B96"/>
             <SolidColorBrush x:Key="Theme.TextOnAccent" Color="#FFFFFF"/>
             <SolidColorBrush x:Key="Theme.TextOnSecondary" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Theme.TextOnAccentHover" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Theme.TextOnSecondaryHover" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Theme.TextOnDanger" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="Theme.TextOnSuccess" Color="#1A1A1E"/>
+            <SolidColorBrush x:Key="Theme.TextOnWarning" Color="#1A1A1E"/>
             <SolidColorBrush x:Key="Theme.TextOnSidebar" Color="#F4F4F5"/>
             <SolidColorBrush x:Key="Theme.TextOnSidebarMuted" Color="#8B8B96"/>
             <SolidColorBrush x:Key="Theme.Base" Color="#28282B"/>

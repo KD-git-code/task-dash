@@ -18,13 +18,14 @@ public class BackupServiceTests
     [Fact]
     public async Task CreateJsonBackup_WritesFile()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         var folder = TempFolder();
         try
         {
             await TestDataSeeder.SeedAsync(ctx);
-            var settings = new SettingsService(ctx);
-            var backup = new BackupService(ctx, settings);
+            var settings = new SettingsService(factory);
+            var backup = new BackupService(factory, settings);
             var path = await backup.CreateJsonBackupAsync(folder, isAutomatic: false);
             Assert.True(File.Exists(path));
             var json = await File.ReadAllTextAsync(path);
@@ -33,7 +34,7 @@ public class BackupServiceTests
         }
         finally
         {
-            conn.Dispose(); ctx.Dispose();
+            conn.Dispose(); 
             try { Directory.Delete(folder, true); } catch { }
         }
     }
@@ -41,17 +42,18 @@ public class BackupServiceTests
     [Fact]
     public async Task Prune_KeepsOnlyLatestThree()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         var folder = TempFolder();
         try
         {
             await TestDataSeeder.SeedAsync(ctx);
-            var settings = new SettingsService(ctx);
+            var settings = new SettingsService(factory);
             var s = await settings.GetAsync();
             s.AutoBackupRetainCount = 3;
             await settings.SaveAsync(s);
 
-            var backup = new BackupService(ctx, settings);
+            var backup = new BackupService(factory, settings);
             for (int i = 0; i < 5; i++)
             {
                 var path = Path.Combine(folder, $"taskdash-auto-2026010{i}-120000.json");
@@ -81,7 +83,7 @@ public class BackupServiceTests
         }
         finally
         {
-            conn.Dispose(); ctx.Dispose();
+            conn.Dispose(); 
             try { Directory.Delete(folder, true); } catch { }
         }
     }
@@ -89,13 +91,14 @@ public class BackupServiceTests
     [Fact]
     public async Task ImportJson_RestoresTask()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         var folder = TempFolder();
         try
         {
             await TestDataSeeder.SeedAsync(ctx);
-            var settings = new SettingsService(ctx);
-            var backup = new BackupService(ctx, settings);
+            var settings = new SettingsService(factory);
+            var backup = new BackupService(factory, settings);
             var path = await backup.CreateJsonBackupAsync(folder);
 
             // Clear tasks
@@ -110,7 +113,7 @@ public class BackupServiceTests
         }
         finally
         {
-            conn.Dispose(); ctx.Dispose();
+            conn.Dispose(); 
             try { Directory.Delete(folder, true); } catch { }
         }
     }
@@ -118,17 +121,17 @@ public class BackupServiceTests
     [Fact]
     public async Task AutoBackup_SkippedWhenDisabled()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
         try
         {
-            var settings = new SettingsService(ctx);
+            var settings = new SettingsService(factory);
             var s = await settings.GetAsync();
             s.AutoBackupEnabled = false;
             await settings.SaveAsync(s);
-            var backup = new BackupService(ctx, settings);
+            var backup = new BackupService(factory, settings);
             var path = await backup.RunAutoBackupIfDueAsync(TimeSpan.Zero);
             Assert.Null(path);
         }
-        finally { conn.Dispose(); ctx.Dispose(); }
+        finally { conn.Dispose();  }
     }
 }

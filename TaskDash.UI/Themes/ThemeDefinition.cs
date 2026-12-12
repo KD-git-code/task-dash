@@ -14,4 +14,10 @@ public sealed class ThemeDefinition
 
     /// <summary>True when base is light (high luminance).</summary>
     public bool IsLight { get; init; }
+
+    /// <summary>Optional explicit label colour on Secondary fills.</summary>
+    public string? OnSecondaryTextHex { get; init; }
+
+    /// <summary>Optional explicit label colour on Accent fills.</summary>
+    public string? OnAccentTextHex { get; init; }
 }

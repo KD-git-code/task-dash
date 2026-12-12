@@ -19,6 +19,7 @@ public partial class CalendarView : UserControl
     private DateTime? _selectedDay;
     private List<Domain.Entities.TaskInstance> _selectedInstances = new();
     private readonly Application.Interfaces.ITaskService? _tasks;
+    private bool _stale = true;
 
     // Soft heatmap colours (past = green/red, future = faded accent)
 
@@ -29,14 +30,31 @@ public partial class CalendarView : UserControl
         try { _tasks = App.Services.GetRequiredService<Application.Interfaces.ITaskService>(); } catch { }
         _year = DateTime.Today.Year;
         _month = DateTime.Today.Month;
-        Loaded += async (_, _) => await LoadMonthAsync();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
         AppEvents.DataChanged += OnDataChanged;
-        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+        if (_stale)
+            await LoadMonthAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
+        _stale = true;
     }
 
     private async void OnDataChanged()
     {
-        if (!IsLoaded) return;
+        if (!IsLoaded)
+        {
+            _stale = true;
+            return;
+        }
         await LoadMonthAsync();
     }
 
@@ -269,6 +287,8 @@ public partial class CalendarView : UserControl
             byDay.TryGetValue(DateTime.Today.Day, out var todayList);
             SelectDay(DateTime.Today, todayList ?? new List<Domain.Entities.TaskInstance>());
         }
+
+        _stale = false;
     }
 
 

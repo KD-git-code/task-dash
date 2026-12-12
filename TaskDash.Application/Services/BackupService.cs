@@ -9,7 +9,7 @@ namespace TaskDash.Application.Services;
 
 public class BackupService : IBackupService
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
     private readonly ISettingsService _settings;
 
     private static readonly JsonSerializerOptions JsonOpts = new()
@@ -19,11 +19,13 @@ public class BackupService : IBackupService
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    public BackupService(TaskDashDbContext db, ISettingsService settings)
+    public BackupService(IDbContextFactory<TaskDashDbContext> dbFactory, ISettingsService settings)
     {
-        _db = db;
+        _dbFactory = dbFactory;
         _settings = settings;
     }
+
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
 
     public string GetBackupFolder()
     {
@@ -36,15 +38,16 @@ public class BackupService : IBackupService
 
     public async Task<string> CreateJsonBackupAsync(string? targetFolder = null, bool isAutomatic = false)
     {
+        await using var db = CreateDb();
         var folder = targetFolder ?? GetBackupFolder();
         Directory.CreateDirectory(folder);
 
         var prefix = isAutomatic ? "auto" : "manual";
         var path = Path.Combine(folder, $"taskdash-{prefix}-{DateTime.Now:yyyyMMdd-HHmmss}.json");
 
-        var categories = await _db.Categories.AsNoTracking().ToListAsync();
-        var tags = await _db.Tags.AsNoTracking().ToListAsync();
-        var tasks = await _db.Tasks
+        var categories = await db.Categories.AsNoTracking().ToListAsync();
+        var tags = await db.Tags.AsNoTracking().ToListAsync();
+        var tasks = await db.Tasks
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
@@ -121,6 +124,7 @@ public class BackupService : IBackupService
 
     public async Task<string?> RunAutoBackupIfDueAsync(TimeSpan? minInterval = null)
     {
+        await using var db = CreateDb();
         var s = await _settings.GetAsync();
         if (!s.AutoBackupEnabled) return null;
 
@@ -159,6 +163,7 @@ public class BackupService : IBackupService
 
     public async Task<ImportResult> ImportJsonAsync(string filePath, bool merge = true)
     {
+        await using var db = CreateDb();
         if (!File.Exists(filePath))
             throw new FileNotFoundException("Backup file not found.", filePath);
 
@@ -169,7 +174,7 @@ public class BackupService : IBackupService
         var result = new ImportResult();
 
         // Categories by name
-        var existingCats = await _db.Categories.ToListAsync();
+        var existingCats = await db.Categories.ToListAsync();
         var catByName = existingCats.ToDictionary(c => c.Name, c => c, StringComparer.OrdinalIgnoreCase);
 
         foreach (var c in payload.Categories ?? new())
@@ -184,25 +189,25 @@ public class BackupService : IBackupService
                 SortOrder = c.SortOrder
             };
             // Avoid PK clash
-            if (await _db.Categories.AnyAsync(x => x.Id == entity.Id))
+            if (await db.Categories.AnyAsync(x => x.Id == entity.Id))
                 entity.Id = Guid.NewGuid();
-            _db.Categories.Add(entity);
+            db.Categories.Add(entity);
             catByName[c.Name] = entity;
             result.CategoriesImported++;
         }
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         // Tags
-        var existingTags = await _db.Tags.ToListAsync();
+        var existingTags = await db.Tags.ToListAsync();
         var tagByName = existingTags.ToDictionary(t => t.Name, t => t, StringComparer.OrdinalIgnoreCase);
         foreach (var t in payload.Tags ?? new())
         {
             if (string.IsNullOrWhiteSpace(t.Name) || tagByName.ContainsKey(t.Name)) continue;
             var entity = new Tag { Id = Guid.NewGuid(), Name = t.Name };
-            _db.Tags.Add(entity);
+            db.Tags.Add(entity);
             tagByName[t.Name] = entity;
         }
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         foreach (var td in payload.Tasks ?? new())
         {
@@ -210,16 +215,16 @@ public class BackupService : IBackupService
 
             TaskItem? task = null;
             if (merge && td.Id != Guid.Empty)
-                task = await _db.Tasks.Include(t => t.Recurrence).Include(t => t.Instances)
+                task = await db.Tasks.Include(t => t.Recurrence).Include(t => t.Instances)
                     .FirstOrDefaultAsync(t => t.Id == td.Id);
 
             var isNew = task == null;
             if (isNew)
             {
                 task = new TaskItem { Id = td.Id == Guid.Empty ? Guid.NewGuid() : td.Id };
-                if (await _db.Tasks.AnyAsync(t => t.Id == task.Id))
+                if (await db.Tasks.AnyAsync(t => t.Id == task.Id))
                     task.Id = Guid.NewGuid();
-                _db.Tasks.Add(task);
+                db.Tasks.Add(task);
                 result.TasksImported++;
             }
 
@@ -234,7 +239,7 @@ public class BackupService : IBackupService
             task.IsArchived = td.IsArchived;
             task.EstimatedMinutes = td.EstimatedMinutes;
 
-            if (td.CategoryId.HasValue && await _db.Categories.AnyAsync(c => c.Id == td.CategoryId))
+            if (td.CategoryId.HasValue && await db.Categories.AnyAsync(c => c.Id == td.CategoryId))
                 task.CategoryId = td.CategoryId;
             else if (!string.IsNullOrWhiteSpace(td.CategoryName) && catByName.TryGetValue(td.CategoryName, out var cat))
                 task.CategoryId = cat.Id;
@@ -253,32 +258,32 @@ public class BackupService : IBackupService
                 task.Recurrence.MaxOccurrences = td.Recurrence.MaxOccurrences;
             }
 
-            await _db.SaveChangesAsync();
+            await db.SaveChangesAsync();
 
             // Tags
             if (td.Tags != null)
             {
-                var existingLinks = await _db.TaskTags.Where(tt => tt.TaskId == task.Id).ToListAsync();
-                _db.TaskTags.RemoveRange(existingLinks);
+                var existingLinks = await db.TaskTags.Where(tt => tt.TaskId == task.Id).ToListAsync();
+                db.TaskTags.RemoveRange(existingLinks);
                 foreach (var name in td.Tags.Distinct(StringComparer.OrdinalIgnoreCase))
                 {
                     if (!tagByName.TryGetValue(name, out var tag))
                     {
                         tag = new Tag { Id = Guid.NewGuid(), Name = name };
-                        _db.Tags.Add(tag);
+                        db.Tags.Add(tag);
                         tagByName[name] = tag;
-                        await _db.SaveChangesAsync();
+                        await db.SaveChangesAsync();
                     }
-                    _db.TaskTags.Add(new TaskTag { TaskId = task.Id, TagId = tag.Id });
+                    db.TaskTags.Add(new TaskTag { TaskId = task.Id, TagId = tag.Id });
                 }
-                await _db.SaveChangesAsync();
+                await db.SaveChangesAsync();
             }
 
             // Instances — merge by scheduled date
             foreach (var idto in td.Instances ?? new())
             {
                 var day = idto.ScheduledDate.Date;
-                var inst = await _db.TaskInstances
+                var inst = await db.TaskInstances
                     .FirstOrDefaultAsync(i => i.TaskId == task.Id && i.ScheduledDate.Date == day);
                 if (inst == null)
                 {
@@ -288,9 +293,9 @@ public class BackupService : IBackupService
                         TaskId = task.Id,
                         ScheduledDate = day
                     };
-                    if (await _db.TaskInstances.AnyAsync(i => i.Id == inst.Id))
+                    if (await db.TaskInstances.AnyAsync(i => i.Id == inst.Id))
                         inst.Id = Guid.NewGuid();
-                    _db.TaskInstances.Add(inst);
+                    db.TaskInstances.Add(inst);
                     result.InstancesImported++;
                 }
                 inst.Status = Enum.TryParse<CompletionStatus>(idto.Status, true, out var st)
@@ -299,7 +304,7 @@ public class BackupService : IBackupService
                 inst.Notes = idto.Notes;
                 inst.ActualMinutes = idto.ActualMinutes;
             }
-            await _db.SaveChangesAsync();
+            await db.SaveChangesAsync();
         }
 
         result.Message = $"Imported {result.TasksImported} tasks, {result.InstancesImported} instances, {result.CategoriesImported} categories.";

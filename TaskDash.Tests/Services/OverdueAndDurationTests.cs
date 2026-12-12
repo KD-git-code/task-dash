@@ -10,7 +10,8 @@ public class OverdueAndDurationTests
     [Fact]
     public async Task FuturePending_IsNotMarkedOverdue()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             var task = new TaskItem
@@ -31,19 +32,21 @@ public class OverdueAndDurationTests
             ctx.TaskInstances.Add(inst);
             await ctx.SaveChangesAsync();
 
-            var svc = new TaskService(ctx, new RecurrenceEngine(ctx));
+            var svc = new TaskService(factory, new RecurrenceEngine(factory));
             await svc.RefreshOverdueStatusesAsync();
 
+            ctx.ChangeTracker.Clear();
             var reloaded = await ctx.TaskInstances.FindAsync(inst.Id);
             Assert.Equal(CompletionStatus.Pending, reloaded!.Status);
         }
-        finally { conn.Dispose(); ctx.Dispose(); }
+        finally { conn.Dispose();  }
     }
 
     [Fact]
     public async Task PastPending_BecomesOverdue()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             var task = new TaskItem
@@ -64,19 +67,21 @@ public class OverdueAndDurationTests
             ctx.TaskInstances.Add(inst);
             await ctx.SaveChangesAsync();
 
-            var svc = new TaskService(ctx, new RecurrenceEngine(ctx));
+            var svc = new TaskService(factory, new RecurrenceEngine(factory));
             await svc.RefreshOverdueStatusesAsync();
 
+            ctx.ChangeTracker.Clear();
             var reloaded = await ctx.TaskInstances.FindAsync(inst.Id);
             Assert.Equal(CompletionStatus.Overdue, reloaded!.Status);
         }
-        finally { conn.Dispose(); ctx.Dispose(); }
+        finally { conn.Dispose();  }
     }
 
     [Fact]
     public async Task CompletePastInstance_IsCompletedLate()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             var task = new TaskItem
@@ -97,20 +102,22 @@ public class OverdueAndDurationTests
             ctx.TaskInstances.Add(inst);
             await ctx.SaveChangesAsync();
 
-            var svc = new TaskService(ctx, new RecurrenceEngine(ctx));
+            var svc = new TaskService(factory, new RecurrenceEngine(factory));
             await svc.CompleteInstanceAsync(inst.Id);
 
+            ctx.ChangeTracker.Clear();
             var reloaded = await ctx.TaskInstances.FindAsync(inst.Id);
             Assert.Equal(CompletionStatus.CompletedLate, reloaded!.Status);
             Assert.NotNull(reloaded.CompletedAt);
         }
-        finally { conn.Dispose(); ctx.Dispose(); }
+        finally { conn.Dispose();  }
     }
 
     [Fact]
     public async Task SetActualMinutes_Persists()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             var task = new TaskItem
@@ -131,12 +138,13 @@ public class OverdueAndDurationTests
             ctx.TaskInstances.Add(inst);
             await ctx.SaveChangesAsync();
 
-            var svc = new TaskService(ctx, new RecurrenceEngine(ctx));
+            var svc = new TaskService(factory, new RecurrenceEngine(factory));
             await svc.SetActualMinutesAsync(inst.Id, 45);
 
+            ctx.ChangeTracker.Clear();
             var reloaded = await ctx.TaskInstances.FindAsync(inst.Id);
             Assert.Equal(45, reloaded!.ActualMinutes);
         }
-        finally { conn.Dispose(); ctx.Dispose(); }
+        finally { conn.Dispose();  }
     }
 }

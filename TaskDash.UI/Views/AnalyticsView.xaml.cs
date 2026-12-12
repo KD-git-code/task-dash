@@ -13,19 +13,38 @@ namespace TaskDash.UI.Views;
 public partial class AnalyticsView : UserControl
 {
     private readonly IAnalyticsService _analytics;
+    private bool _stale = true;
 
     public AnalyticsView()
     {
         InitializeComponent();
         _analytics = App.Services.GetRequiredService<IAnalyticsService>();
-        Loaded += async (_, _) => await LoadAsync();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
         AppEvents.DataChanged += OnDataChanged;
-        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+        if (_stale)
+            await LoadAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
+        _stale = true;
     }
 
     private async void OnDataChanged()
     {
-        if (IsLoaded) await LoadAsync();
+        if (!IsLoaded)
+        {
+            _stale = true;
+            return;
+        }
+        await LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -159,6 +178,8 @@ public partial class AnalyticsView : UserControl
                 SeparatorsPaint = new SolidColorPaint(ThemeSkia("Theme.BorderSubtle", new SKColor(60, 60, 70))) { StrokeThickness = 1 }
             }
         };
+
+        _stale = false;
     }
 
     private static SKColor ThemeSkia(string key, SKColor fallback)

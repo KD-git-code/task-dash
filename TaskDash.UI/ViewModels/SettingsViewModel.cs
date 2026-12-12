@@ -43,6 +43,10 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private string _uiDensity = DensityManager.Comfortable;
     [ObservableProperty] private bool _useMicaBackdrop = true;
     [ObservableProperty] private bool _isCompactDensity;
+    [ObservableProperty] private bool _animationsEnabled = true;
+    [ObservableProperty] private double _pageTransitionMs = 160;
+    [ObservableProperty] private string _uiScalePercentText = "100";
+    [ObservableProperty] private string _toastPosition = "bottom-right";
 
     public ObservableCollection<ThemeOptionVm> Themes { get; } = new();
 
@@ -86,6 +90,10 @@ public partial class SettingsViewModel : ViewModelBase
         CalendarExpandRecurring = s.CalendarExpandRecurring;
         UiDensity = string.IsNullOrWhiteSpace(s.UiDensity) ? DensityManager.Comfortable : s.UiDensity;
         IsCompactDensity = string.Equals(UiDensity, DensityManager.Compact, StringComparison.OrdinalIgnoreCase);
+        AnimationsEnabled = s.AnimationsEnabled;
+        PageTransitionMs = s.PageTransitionMs is >= 80 and <= 400 ? s.PageTransitionMs : 160;
+        UiScalePercentText = (s.UiScalePercent is 100 or 125 or 150 ? s.UiScalePercent : 100).ToString();
+        ToastPosition = string.IsNullOrWhiteSpace(s.ToastPosition) ? "bottom-right" : s.ToastPosition;
         UseMicaBackdrop = s.UseMicaBackdrop;
 
         foreach (var t in Themes)
@@ -153,15 +161,32 @@ public partial class SettingsViewModel : ViewModelBase
         s.ThemeId = SelectedThemeId;
         s.CalendarExpandRecurring = CalendarExpandRecurring;
         s.UiDensity = IsCompactDensity ? DensityManager.Compact : DensityManager.Comfortable;
+        s.AnimationsEnabled = AnimationsEnabled;
+        s.PageTransitionMs = (int)Math.Clamp(PageTransitionMs, 80, 400);
+        s.UiScalePercent = int.TryParse(UiScalePercentText, out var sp) && sp is 100 or 125 or 150 ? sp : 100;
+        s.ToastPosition = string.IsNullOrWhiteSpace(ToastPosition) ? "bottom-right" : ToastPosition;
         s.UseMicaBackdrop = UseMicaBackdrop;
         await _settingsService.SaveAsync(s);
         DensityManager.Apply(s.UiDensity);
+        try
+        {
+            var motion = App.Services.GetService<TaskDash.UI.Motion.IMotionService>();
+            if (motion != null) motion.Enabled = s.AnimationsEnabled;
+        }
+        catch { }
         try
         {
             if (System.Windows.Application.Current?.MainWindow is MainWindow mw)
             {
                 var dark = !(ThemeManager.Current.Definition.IsLight);
                 WindowBackdrop.Apply(mw, s.UseMicaBackdrop, dark);
+                mw.ApplyToastPositionFromSettings(s.ToastPosition);
+                mw.ApplyPageTransitionMs(s.PageTransitionMs);
+                mw.ApplyUiScaleFromSettings(s.UiScalePercent);
+            }
+            else
+            {
+                UiScale.Apply(s.UiScalePercent);
             }
         }
         catch { }

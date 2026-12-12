@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -63,7 +64,53 @@ public partial class TaskRowControl : UserControl
 
     private void Done_Checked(object sender, RoutedEventArgs e)
     {
-        if (Vm is { IsCompleted: false } vm) CompleteRequested?.Invoke(vm);
+        if (Vm is not { IsCompleted: false } vm) return;
+        AnimateStatusStripToSuccess();
+        CompleteRequested?.Invoke(vm);
+        try
+        {
+            var motion = App.Services.GetService<TaskDash.UI.Motion.IMotionService>();
+            if (motion != null && RowBorder != null)
+            {
+                var color = System.Windows.Media.Color.FromRgb(0x34, 0xD3, 0x99);
+                try
+                {
+                    if (System.Windows.Application.Current?.Resources["Theme.Success"] is System.Windows.Media.SolidColorBrush b)
+                        color = b.Color;
+                }
+                catch { }
+                _ = motion.WaveFlashAsync(RowBorder, color, 400);
+            }
+        }
+        catch { }
+    }
+
+    private void AnimateStatusStripToSuccess()
+    {
+        if (StatusStrip == null) return;
+        var to = System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E);
+        try
+        {
+            if (System.Windows.Application.Current?.Resources["Theme.Success"] is SolidColorBrush ok)
+                to = ok.Color;
+        }
+        catch { }
+
+        var from = to;
+        if (StatusStrip.Background is SolidColorBrush existing)
+            from = existing.Color;
+
+        var brush = new SolidColorBrush(from);
+        StatusStrip.Background = brush;
+        brush.BeginAnimation(SolidColorBrush.ColorProperty, new System.Windows.Media.Animation.ColorAnimation
+        {
+            To = to,
+            Duration = TimeSpan.FromMilliseconds(220),
+            EasingFunction = new System.Windows.Media.Animation.QuadraticEase
+            {
+                EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+            }
+        });
     }
 
     private void Done_Unchecked(object sender, RoutedEventArgs e)

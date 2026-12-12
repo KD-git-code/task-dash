@@ -7,12 +7,14 @@ namespace TaskDash.Application.Services;
 
 public class RecurrenceEngine : IRecurrenceEngine
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
 
-    public RecurrenceEngine(TaskDashDbContext db)
+    public RecurrenceEngine(IDbContextFactory<TaskDashDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
+
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
 
     public bool ShouldOccurOn(TaskItem task, DateTime date)
     {
@@ -121,10 +123,11 @@ public class RecurrenceEngine : IRecurrenceEngine
 
     public async Task GenerateInstancesAsync(TaskItem task, DateTime start, DateTime end, CancellationToken ct = default)
     {
+        await using var db = CreateDb();
         var from = start.Date;
         var to = end.Date;
 
-        var existing = await _db.TaskInstances
+        var existing = await db.TaskInstances
             .Where(i => i.TaskId == task.Id && i.ScheduledDate >= from && i.ScheduledDate <= to)
             .Select(i => i.ScheduledDate.Date)
             .ToListAsync(ct);
@@ -140,7 +143,7 @@ public class RecurrenceEngine : IRecurrenceEngine
                 ? CompletionStatus.Overdue
                 : CompletionStatus.Pending;
 
-            _db.TaskInstances.Add(new TaskInstance
+            db.TaskInstances.Add(new TaskInstance
             {
                 TaskId = task.Id,
                 ScheduledDate = d,
@@ -148,7 +151,7 @@ public class RecurrenceEngine : IRecurrenceEngine
             });
         }
 
-        await _db.SaveChangesAsync(ct);
+        await db.SaveChangesAsync(ct);
     }
 
     public DateTime? GetNextOccurrence(TaskItem task, DateTime from, int maxDaysToSearch = 366)

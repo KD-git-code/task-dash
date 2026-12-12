@@ -16,10 +16,11 @@ public class RecurringDisplayScopeTests
     [Fact]
     public async Task CreateDaily_SetsStartDateToToday_AndNoPastInstances()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
-            var svc = new TaskService(ctx, new RecurrenceEngine(ctx));
+            var svc = new TaskService(factory, new RecurrenceEngine(factory));
             var created = await svc.CreateTaskAsync(new TaskItem
             {
                 Title = "Daily new",
@@ -40,18 +41,19 @@ public class RecurringDisplayScopeTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task GetOverdue_ExcludesRecurringOutsideCurrentWeek()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
         try
         {
-            var engine = new RecurrenceEngine(ctx);
-            var svc = new TaskService(ctx, engine);
+            var engine = new RecurrenceEngine(factory);
+            var svc = new TaskService(factory, engine);
+            await using var ctx = factory.CreateDbContext();
 
             var daily = await svc.CreateTaskAsync(new TaskItem
             {
@@ -103,18 +105,19 @@ public class RecurringDisplayScopeTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task UpdateRecurring_EntireSeries_PersistsEstimatedMinutes()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             await TestDataSeeder.SeedAsync(ctx, DateTime.Today);
-            var svc = new TaskService(ctx, new RecurrenceEngine(ctx));
+            var svc = new TaskService(factory, new RecurrenceEngine(factory));
             var workout = await svc.GetTaskByIdAsync(TestDataSeeder.DailyWorkoutId);
             Assert.NotNull(workout);
 
@@ -150,7 +153,7 @@ public class RecurringDisplayScopeTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }

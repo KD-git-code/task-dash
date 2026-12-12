@@ -10,8 +10,8 @@ public class RecurrenceEngineTests
     private static RecurrenceEngine CreateEngine()
     {
         // Engine only needs the DB for GenerateInstancesAsync; pure ShouldOccurOn tests don't hit DB.
-        var (ctx, _) = TestDbFactory.CreateSqliteInMemory();
-        return new RecurrenceEngine(ctx);
+        var (factory, _) = TestDbFactory.CreateSqliteFactory();
+        return new RecurrenceEngine(factory);
     }
 
     // ---------- Daily ----------
@@ -274,10 +274,11 @@ public class RecurrenceEngineTests
     [Fact]
     public async Task GenerateInstances_CreatesMissingOnly()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
-            var engine = new RecurrenceEngine(ctx);
+            var engine = new RecurrenceEngine(factory);
             var task = new TaskItem
             {
                 Id = Guid.NewGuid(),
@@ -310,7 +311,7 @@ public class RecurrenceEngineTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }

@@ -14,10 +14,11 @@ public class Milestone1SettingsLifecycleTests
     [Fact]
     public async Task SaveAndReload_DensityThemeMica_RoundTrip()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
-            var svc = new SettingsService(ctx);
+            var svc = new SettingsService(factory);
             var s = await svc.GetAsync();
             s.ThemeId = "high-contrast";
             s.UiDensity = "compact";
@@ -35,17 +36,18 @@ public class Milestone1SettingsLifecycleTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task GetAsync_CoercesEmptyThemeId()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
-            var svc = new SettingsService(ctx);
+            var svc = new SettingsService(factory);
             var s = await svc.GetAsync();
             s.ThemeId = "";
             await svc.SaveAsync(s);
@@ -60,7 +62,7 @@ public class Milestone1SettingsLifecycleTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }

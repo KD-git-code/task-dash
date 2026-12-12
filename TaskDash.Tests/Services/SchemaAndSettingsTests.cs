@@ -15,7 +15,8 @@ public class SchemaAndSettingsTests
     [Fact]
     public async Task EnsureCreated_HasTasksCategoriesInstancesAppSettings()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             // EnsureCreated runs in factory
@@ -37,17 +38,18 @@ public class SchemaAndSettingsTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task Settings_ThemeId_RoundTrips()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
-            var svc = new SettingsService(ctx);
+            var svc = new SettingsService(factory);
             var s = await svc.GetAsync();
             Assert.False(string.IsNullOrWhiteSpace(s.ThemeId));
 
@@ -61,7 +63,7 @@ public class SchemaAndSettingsTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
@@ -81,14 +83,15 @@ public class SchemaAndSettingsTests
     [Fact]
     public async Task TaskItem_EstimatedMinutes_ColumnExistsAndPersists()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             var prop = ctx.Model.FindEntityType(typeof(TaskItem))!.FindProperty(nameof(TaskItem.EstimatedMinutes));
             Assert.NotNull(prop);
 
-            var engine = new RecurrenceEngine(ctx);
-            var svc = new TaskService(ctx, engine);
+            var engine = new RecurrenceEngine(factory);
+            var svc = new TaskService(factory, engine);
             var t = await svc.CreateTaskAsync(new TaskItem
             {
                 Title = "Timed",
@@ -103,7 +106,7 @@ public class SchemaAndSettingsTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }

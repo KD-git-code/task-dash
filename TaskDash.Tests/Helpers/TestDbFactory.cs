@@ -4,15 +4,10 @@ using TaskDash.Infrastructure.Data;
 namespace TaskDash.Tests.Helpers;
 
 /// <summary>
-/// Creates isolated SQLite (in-memory) or pure InMemory DbContexts for unit tests.
-/// Each call produces a fresh database so tests never interfere with each other.
+/// Creates isolated SQLite (in-memory) or pure InMemory DbContexts / factories for unit tests.
 /// </summary>
 public static class TestDbFactory
 {
-    /// <summary>
-    /// SQLite in-memory database. Requires an open connection for the lifetime of the context.
-    /// Preferred when you need real SQLite SQL behavior (unique indexes, etc.).
-    /// </summary>
     public static (TaskDashDbContext Context, Microsoft.Data.Sqlite.SqliteConnection Connection) CreateSqliteInMemory()
     {
         var connection = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
@@ -28,9 +23,23 @@ public static class TestDbFactory
     }
 
     /// <summary>
-    /// Pure EF Core InMemory provider. Faster, but does not enforce all SQLite constraints.
-    /// Good for pure service logic tests.
+    /// Factory that always creates a context on the same open in-memory connection.
     /// </summary>
+    public static (IDbContextFactory<TaskDashDbContext> Factory, Microsoft.Data.Sqlite.SqliteConnection Connection)
+        CreateSqliteFactory()
+    {
+        var connection = new Microsoft.Data.Sqlite.SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var options = new DbContextOptionsBuilder<TaskDashDbContext>()
+            .UseSqlite(connection)
+            .Options;
+
+        using (var bootstrap = new TaskDashDbContext(options))
+            bootstrap.Database.EnsureCreated();
+
+        return (new TestContextFactory(options), connection);
+    }
+
     public static TaskDashDbContext CreateInMemory(string? dbName = null)
     {
         var options = new DbContextOptionsBuilder<TaskDashDbContext>()
@@ -40,5 +49,12 @@ public static class TestDbFactory
         var context = new TaskDashDbContext(options);
         context.Database.EnsureCreated();
         return context;
+    }
+
+    private sealed class TestContextFactory : IDbContextFactory<TaskDashDbContext>
+    {
+        private readonly DbContextOptions<TaskDashDbContext> _options;
+        public TestContextFactory(DbContextOptions<TaskDashDbContext> options) => _options = options;
+        public TaskDashDbContext CreateDbContext() => new(_options);
     }
 }

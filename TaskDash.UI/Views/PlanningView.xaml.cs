@@ -14,6 +14,7 @@ public partial class PlanningView : UserControl
     private readonly IPlanningService _planning;
     private readonly ITaskService _tasks;
     private DateTime _weekStart;
+    private bool _stale = true;
 
     public PlanningView()
     {
@@ -21,14 +22,32 @@ public partial class PlanningView : UserControl
         _planning = App.Services.GetRequiredService<IPlanningService>();
         _tasks = App.Services.GetRequiredService<ITaskService>();
         _weekStart = StartOfWeek(DateTime.Today);
-        Loaded += async (_, _) => await LoadAsync();
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
+    }
+
+    private async void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
         AppEvents.DataChanged += OnDataChanged;
-        Unloaded += (_, _) => AppEvents.DataChanged -= OnDataChanged;
+        if (_stale)
+            await LoadAsync();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        AppEvents.DataChanged -= OnDataChanged;
+        _stale = true;
     }
 
     private async void OnDataChanged()
     {
-        if (IsLoaded) await LoadAsync();
+        if (!IsLoaded)
+        {
+            _stale = true;
+            return;
+        }
+        await LoadAsync();
     }
 
     private static DateTime StartOfWeek(DateTime d)
@@ -104,6 +123,7 @@ public partial class PlanningView : UserControl
             card.Child = stack;
             DaysPanel.Children.Add(card);
         }
+        _stale = false;
     }
 
     private void Wire(TaskRowControl row)

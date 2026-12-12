@@ -18,16 +18,7 @@ public static class ThemeManager
     public static event Action<ThemePalette>? ThemeChanged;
 
     public static IReadOnlyList<ThemeDefinition> AllThemes =>
-        ThemeRegistry.All.Select(t => new ThemeDefinition
-        {
-            Id = t.Id,
-            DisplayName = t.DisplayName,
-            Description = t.Description,
-            BaseHex = t.BaseHex,
-            SecondaryHex = t.SecondaryHex,
-            AccentHex = t.AccentHex,
-            IsLight = t.IsLight
-        }).ToList();
+        ThemeRegistry.All.Select(ToDefinition).ToList();
 
     public static ThemePalette Current => _current ?? throw new InvalidOperationException("Theme not initialised. Call Initialize first.");
     public static string CurrentId => _currentId;
@@ -57,38 +48,40 @@ public static class ThemeManager
     public static ThemeDefinition? GetDefinition(string themeId)
     {
         var t = ThemeRegistry.Get(themeId);
-        if (t is null) return null;
-        return new ThemeDefinition
-        {
-            Id = t.Id,
-            DisplayName = t.DisplayName,
-            Description = t.Description,
-            BaseHex = t.BaseHex,
-            SecondaryHex = t.SecondaryHex,
-            AccentHex = t.AccentHex,
-            IsLight = t.IsLight
-        };
+        return t is null ? null : ToDefinition(t);
     }
+
+    private static ThemeDefinition ToDefinition(ThemeInfo t) => new()
+    {
+        Id = t.Id,
+        DisplayName = t.DisplayName,
+        Description = t.Description,
+        BaseHex = t.BaseHex,
+        SecondaryHex = t.SecondaryHex,
+        AccentHex = t.AccentHex,
+        IsLight = t.IsLight,
+        OnSecondaryTextHex = t.OnSecondaryTextHex,
+        OnAccentTextHex = t.OnAccentTextHex
+    };
 
     private static void ApplyTheme(string themeId)
     {
         var info = ThemeRegistry.Get(themeId)!;
-        var def = new ThemeDefinition
-        {
-            Id = info.Id,
-            DisplayName = info.DisplayName,
-            Description = info.Description,
-            BaseHex = info.BaseHex,
-            SecondaryHex = info.SecondaryHex,
-            AccentHex = info.AccentHex,
-            IsLight = info.IsLight
-        };
+        var def = ToDefinition(info);
         var palette = BuildPalette(def);
         _current = palette;
         _currentId = themeId;
 
         PushToApplicationResources(palette);
-        ThemeChanged?.Invoke(palette);
+
+        // Isolate subscribers — one handler must not abort the theme switch
+        var handlers = ThemeChanged;
+        if (handlers == null) return;
+        foreach (Action<ThemePalette> handler in handlers.GetInvocationList())
+        {
+            try { handler(palette); }
+            catch { /* ignore */ }
+        }
     }
 
     private static ThemePalette BuildPalette(ThemeDefinition def)
@@ -148,8 +141,9 @@ public static class ThemeManager
             navHover = ColorWithAlpha(secondary, 0.12);
         }
 
-        var textOnSecondary = GetContrastingText(secondary);
-        var textOnAccent = GetContrastingText(accent);
+        // Prefer catalog-authored on-fill labels; fall back to WCAG contrast pick.
+        var textOnSecondary = TryParseOptional(def.OnSecondaryTextHex) ?? GetContrastingText(secondary);
+        var textOnAccent = TryParseOptional(def.OnAccentTextHex) ?? GetContrastingText(accent);
 
         if (highContrast)
         {
@@ -211,16 +205,73 @@ public static class ThemeManager
         };
     }
 
+    /// <summary>
+    /// Live theme brushes. Same idea as MaterialDesignInXaml / Fluent:
+    /// keep unfrozen <see cref="SolidColorBrush"/> instances and mutate <c>Color</c> in place.
+    /// WPF may freeze a brush after it is published as a resource — always clone when frozen
+    /// before writing <c>Color</c> (that was the theme-switch crash).
+    /// </summary>
+    private static readonly Dictionary<string, SolidColorBrush> LiveBrushes =
+        new(StringComparer.Ordinal);
+
     private static void PushToApplicationResources(ThemePalette p)
     {
-        var r = System.Windows.Application.Current?.Resources;
+        var app = System.Windows.Application.Current;
+        if (app is null) return;
+        var r = app.Resources;
         if (r is null) return;
+
+        // Theme switches must run on the UI thread (Freezable + ResourceDictionary rules).
+        // CheckAccess is a method, not a property — cannot use property pattern matching.
+        var dispatcher = app.Dispatcher;
+        if (!dispatcher.CheckAccess())
+        {
+            dispatcher.Invoke(() => PushToApplicationResources(p));
+            return;
+        }
 
         void Set(string key, Color c)
         {
-            var brush = new SolidColorBrush(c);
-            if (brush.CanFreeze) brush.Freeze();
-            r[key] = brush;
+            try
+            {
+                if (LiveBrushes.TryGetValue(key, out var live))
+                {
+                    live = EnsureMutable(live);
+                    LiveBrushes[key] = live;
+                    if (!ReferenceEquals(r[key] as SolidColorBrush, live))
+                        r[key] = live;
+                    live.Color = c;
+                    return;
+                }
+
+                // Adopt existing app resource if present (App.xaml placeholders are often frozen).
+                if (r.Contains(key) && r[key] is SolidColorBrush existing)
+                {
+                    existing = EnsureMutable(existing);
+                    existing.Color = c;
+                    LiveBrushes[key] = existing;
+                    r[key] = existing;
+                    return;
+                }
+
+                var brush = new SolidColorBrush(c);
+                LiveBrushes[key] = brush;
+                r[key] = brush;
+            }
+            catch
+            {
+                // Last resort: brand-new mutable brush so one bad key cannot crash the switch
+                try
+                {
+                    var brush = new SolidColorBrush(c);
+                    LiveBrushes[key] = brush;
+                    r[key] = brush;
+                }
+                catch
+                {
+                    // Swallow — remaining keys still apply
+                }
+            }
         }
 
         Set("Theme.Base", p.Base);
@@ -244,6 +295,11 @@ public static class ThemeManager
         Set("Theme.TextOnSecondary", p.TextOnSecondary);
         Set("Theme.TextOnSidebar", p.TextOnSidebar);
         Set("Theme.TextOnSidebarMuted", p.TextOnSidebarMuted);
+        Set("Theme.TextOnAccentHover", GetContrastingText(p.AccentHover));
+        Set("Theme.TextOnSecondaryHover", GetContrastingText(p.SecondaryHover));
+        Set("Theme.TextOnDanger", GetContrastingText(p.Danger));
+        Set("Theme.TextOnSuccess", GetContrastingText(p.Success));
+        Set("Theme.TextOnWarning", GetContrastingText(p.Warning));
 
         Set("Theme.SecondaryHover", p.SecondaryHover);
         Set("Theme.AccentHover", p.AccentHover);
@@ -260,6 +316,15 @@ public static class ThemeManager
         Set("BackgroundBrush", p.Background);
         Set("CardBrush", p.Surface);
         Set("SecondaryBrush", p.Secondary);
+    }
+
+    /// <summary>Return an unfrozen brush, cloning when WPF has frozen the instance.</summary>
+    private static SolidColorBrush EnsureMutable(SolidColorBrush brush)
+    {
+        if (!brush.IsFrozen)
+            return brush;
+        // Clone() yields a modifiable copy; CloneCurrentValue keeps the current Color.
+        return brush.CloneCurrentValue();
     }
 
     #region Colour helpers
@@ -283,6 +348,13 @@ public static class ThemeManager
                 Convert.ToByte(hex[6..8], 16));
         }
         throw new FormatException($"Invalid hex colour: #{hex}");
+    }
+
+    private static Color? TryParseOptional(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return null;
+        try { return Parse(hex); }
+        catch { return null; }
     }
 
     private static Color Lighten(Color c, double amount) => Lerp(c, Colors.White, amount);
@@ -311,8 +383,30 @@ public static class ThemeManager
         return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
     }
 
+    /// <summary>
+    /// WCAG-style contrast for custom / unauthored themes: choose near-black or white.
+    /// Bias toward dark when luminance is mid-to-high so mint/cyan/gold never keep white labels.
+    /// </summary>
     private static Color GetContrastingText(Color background)
-        => RelativeLuminance(background) > 0.45 ? Parse("#1A1A1E") : Colors.White;
+    {
+        var dark = Parse("#1A1A1E");
+        var light = Colors.White;
+        var lum = RelativeLuminance(background);
+        // Hard bias: anything in the upper half of the luminance scale uses dark text.
+        if (lum >= 0.40) return dark;
+        return ContrastRatio(dark, background) >= ContrastRatio(light, background)
+            ? dark
+            : light;
+    }
+
+    private static double ContrastRatio(Color a, Color b)
+    {
+        var l1 = RelativeLuminance(a);
+        var l2 = RelativeLuminance(b);
+        var lighter = Math.Max(l1, l2);
+        var darker = Math.Min(l1, l2);
+        return (lighter + 0.05) / (darker + 0.05);
+    }
 
     #endregion
 }

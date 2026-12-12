@@ -146,6 +146,69 @@
                 </StackPanel>
             </Border>
 
+
+            <!-- M3 Interaction -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="INTERACTION &amp; MOTION" Style="{StaticResource SectionHeader}"/>
+                    <CheckBox Content="Enable animations" IsChecked="{Binding AnimationsEnabled}" Margin="0,0,0,10"/>
+
+                    <TextBlock Text="Page transition speed" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"
+                               Foreground="{DynamicResource Theme.TextSecondary}"/>
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" MinWidth="48"
+                                   Text="{Binding PageTransitionMs, StringFormat={}{0:0} ms}"
+                                   Foreground="{DynamicResource Theme.TextMuted}"/>
+                        <Slider Minimum="80" Maximum="400" TickFrequency="20" IsSnapToTickEnabled="False"
+                                Value="{Binding PageTransitionMs, Mode=TwoWay}"
+                                Margin="0,0,12,0"/>
+                    </DockPanel>
+                    <TextBlock Text="How long page enter fades last. Exit uses a slightly shorter duration. Default 160 ms."
+                               Style="{StaticResource Text.Meta}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="UI scale" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"
+                               Foreground="{DynamicResource Theme.TextSecondary}"/>
+                    <ComboBox Width="120" Margin="0,0,0,12"
+                              SelectedValue="{Binding UiScalePercentText, Mode=TwoWay}"
+                              SelectedValuePath="Content">
+                        <ComboBoxItem Content="100"/>
+                        <ComboBoxItem Content="125"/>
+                        <ComboBoxItem Content="150"/>
+                    </ComboBox>
+                    <TextBlock Text="Applies on Save. Scales the whole shell (sidebar + content)."
+                               Style="{StaticResource Text.Meta}" Margin="0,0,0,12"/>
+
+                    <TextBlock Text="Toast position" FontWeight="SemiBold" FontSize="12" Margin="0,0,0,6"
+                               Foreground="{DynamicResource Theme.TextSecondary}"/>
+                    <ComboBox SelectedValue="{Binding ToastPosition, Mode=TwoWay}" SelectedValuePath="Tag" Width="160" Margin="0,0,0,12">
+                        <ComboBoxItem Content="Bottom right" Tag="bottom-right"/>
+                        <ComboBoxItem Content="Bottom left" Tag="bottom-left"/>
+                        <ComboBoxItem Content="Top right" Tag="top-right"/>
+                        <ComboBoxItem Content="Top left" Tag="top-left"/>
+                    </ComboBox>
+                    <TextBlock Text="Global restore hotkey: Ctrl+Shift+T (from tray)"
+                               Style="{StaticResource Text.Meta}" Margin="0,0,0,12"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Keyboard help (same map as palette help) -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="KEYBOARD SHORTCUTS" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock TextWrapping="Wrap" LineHeight="22" FontSize="13"
+                               Foreground="{DynamicResource Theme.TextPrimary}">
+                        <Run FontWeight="SemiBold">Ctrl+K</Run><Run> — Command palette</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">N</Run><Run> — New task (when not typing)</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">F</Run><Run> — Focus search on Tasks</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">1–6</Run><Run> — Today / Tasks / Planning / Calendar / Analytics / Settings</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Esc</Run><Run> — Dismiss dialog / palette</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Ctrl+Shift+T</Run><Run> — Restore TaskDash from tray (global)</Run>
+                    </TextBlock>
+                    <TextBlock Margin="0,12,0,0" Style="{StaticResource Text.Meta}" TextWrapping="Wrap"
+                               Text="Shortcuts are ignored while focus is in a text field, except Esc and Ctrl+K."/>
+                </StackPanel>
+            </Border>
+
             <!-- Export / Import -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>

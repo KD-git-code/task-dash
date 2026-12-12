@@ -7,39 +7,50 @@ namespace TaskDash.Application.Services;
 
 public class SettingsService : ISettingsService
 {
-    private readonly TaskDashDbContext _db;
+    private readonly IDbContextFactory<TaskDashDbContext> _dbFactory;
 
-    public SettingsService(TaskDashDbContext db)
+    public SettingsService(IDbContextFactory<TaskDashDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
+
+    private TaskDashDbContext CreateDb() => _dbFactory.CreateDbContext();
 
     public async Task<AppSettings> GetAsync()
     {
-        var s = await _db.AppSettings.FirstOrDefaultAsync(x => x.Id == AppSettings.DefaultId);
+        await using var db = CreateDb();
+        var s = await db.AppSettings.FirstOrDefaultAsync(x => x.Id == AppSettings.DefaultId);
         if (s != null)
         {
-            // Guard against null ThemeId from older DBs / partial migrations
             if (string.IsNullOrWhiteSpace(s.ThemeId))
                 s.ThemeId = "midnight-indigo";
             if (string.IsNullOrWhiteSpace(s.UiDensity))
                 s.UiDensity = "comfortable";
+            if (string.IsNullOrWhiteSpace(s.ToastPosition))
+                s.ToastPosition = "bottom-right";
+            if (string.IsNullOrWhiteSpace(s.LastView))
+                s.LastView = "Today";
+            if (s.UiScalePercent is not (100 or 125 or 150))
+                s.UiScalePercent = 100;
+            if (s.PageTransitionMs < 80 || s.PageTransitionMs > 400)
+                s.PageTransitionMs = 160;
             return s;
         }
 
-        s = new AppSettings { Id = AppSettings.DefaultId };
-        _db.AppSettings.Add(s);
-        await _db.SaveChangesAsync();
-        return s;
+        var created = new AppSettings();
+        db.AppSettings.Add(created);
+        await db.SaveChangesAsync();
+        return created;
     }
 
     public async Task SaveAsync(AppSettings settings)
     {
+        await using var db = CreateDb();
         settings.Id = AppSettings.DefaultId;
-        var existing = await _db.AppSettings.FirstOrDefaultAsync(x => x.Id == AppSettings.DefaultId);
+        var existing = await db.AppSettings.FirstOrDefaultAsync(x => x.Id == AppSettings.DefaultId);
         if (existing == null)
         {
-            _db.AppSettings.Add(settings);
+            db.AppSettings.Add(settings);
         }
         else
         {
@@ -50,18 +61,29 @@ public class SettingsService : ISettingsService
             existing.AutoBackupEnabled = settings.AutoBackupEnabled;
             existing.AutoBackupRetainCount = Math.Clamp(settings.AutoBackupRetainCount, 1, 20);
             existing.LastAutoBackupAt = settings.LastAutoBackupAt;
-            existing.ThemeId = string.IsNullOrWhiteSpace(settings.ThemeId)
-                ? "midnight-indigo"
-                : settings.ThemeId;
+            existing.ThemeId = string.IsNullOrWhiteSpace(settings.ThemeId) ? "midnight-indigo" : settings.ThemeId;
             existing.CalendarExpandRecurring = settings.CalendarExpandRecurring;
             existing.UiDensity = string.IsNullOrWhiteSpace(settings.UiDensity) ? "comfortable" : settings.UiDensity;
             existing.UseMicaBackdrop = settings.UseMicaBackdrop;
+            existing.AnimationsEnabled = settings.AnimationsEnabled;
+            existing.PageTransitionMs = Math.Clamp(settings.PageTransitionMs is 0 ? 160 : settings.PageTransitionMs, 80, 400);
+            existing.UiScalePercent = settings.UiScalePercent is 100 or 125 or 150 ? settings.UiScalePercent : 100;
+            existing.ToastPosition = string.IsNullOrWhiteSpace(settings.ToastPosition) ? "bottom-right" : settings.ToastPosition;
+            existing.LastView = string.IsNullOrWhiteSpace(settings.LastView) ? "Today" : settings.LastView;
+            existing.WindowWidth = settings.WindowWidth;
+            existing.WindowHeight = settings.WindowHeight;
+            existing.WindowLeft = settings.WindowLeft;
+            existing.WindowTop = settings.WindowTop;
+            existing.WindowMaximized = settings.WindowMaximized;
+            existing.TasksFilterJson = settings.TasksFilterJson;
+            existing.RestoreHotkey = settings.RestoreHotkey ?? "Ctrl+Shift+T";
         }
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<bool> AreNotificationsSuppressedAsync(DateTime? now = null)
     {
+        await using var db = CreateDb();
         var s = await GetAsync();
         if (!s.NotificationsEnabled) return true;
         if (!s.QuietHoursEnabled) return false;
@@ -70,13 +92,9 @@ public class SettingsService : ISettingsService
         var minutes = t.Hour * 60 + t.Minute;
         var start = s.QuietHoursStartMinutes;
         var end = s.QuietHoursEndMinutes;
-
-        // Window that does not cross midnight
-        if (start == end) return true; // treat equal as full-day quiet
+        if (start == end) return true;
         if (start < end)
             return minutes >= start && minutes < end;
-
-        // Spans midnight (e.g. 22:00–07:00)
         return minutes >= start || minutes < end;
     }
 }

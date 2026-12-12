@@ -12,19 +12,23 @@ namespace TaskDash.Tests.Services;
 /// </summary>
 public class TaskUpdateTests
 {
-    private static async Task<(TaskDash.Infrastructure.Data.TaskDashDbContext ctx, Microsoft.Data.Sqlite.SqliteConnection conn, TaskService svc)> SetupAsync()
+    private static async Task<(
+        Microsoft.EntityFrameworkCore.IDbContextFactory<TaskDash.Infrastructure.Data.TaskDashDbContext> factory,
+        Microsoft.Data.Sqlite.SqliteConnection conn,
+        TaskService svc)> SetupAsync()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
-        await TestDataSeeder.SeedAsync(ctx, DateTime.Today);
-        var engine = new RecurrenceEngine(ctx);
-        var svc = new TaskService(ctx, engine);
-        return (ctx, conn, svc);
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+        await using (var ctx = factory.CreateDbContext())
+            await TestDataSeeder.SeedAsync(ctx, DateTime.Today);
+        var engine = new RecurrenceEngine(factory);
+        var svc = new TaskService(factory, engine);
+        return (factory, conn, svc);
     }
 
     [Fact]
     public async Task UpdateTask_PersistsTitleCategoryPriorityDeadlineAndEstimatedMinutes()
     {
-        var (ctx, conn, svc) = await SetupAsync();
+        var (factory, conn, svc) = await SetupAsync();
         try
         {
             // Create a one-time task
@@ -50,7 +54,6 @@ public class TaskUpdateTests
             await svc.UpdateTaskAsync(created);
 
             // Fresh read (like GetTaskById after reopen)
-            ctx.ChangeTracker.Clear();
             var loaded = await svc.GetTaskByIdAsync(created.Id);
             Assert.NotNull(loaded);
             Assert.Equal("Edited Title", loaded!.Title);
@@ -64,14 +67,14 @@ public class TaskUpdateTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task UpdateTask_CategoryCanBeCleared()
     {
-        var (ctx, conn, svc) = await SetupAsync();
+        var (factory, conn, svc) = await SetupAsync();
         try
         {
             var created = await svc.CreateTaskAsync(new TaskItem
@@ -84,21 +87,20 @@ public class TaskUpdateTests
             created.CategoryId = null;
             await svc.UpdateTaskAsync(created);
 
-            ctx.ChangeTracker.Clear();
             var loaded = await svc.GetTaskByIdAsync(created.Id);
             Assert.Null(loaded!.CategoryId);
         }
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task UpdateTask_ThenPlanningQuery_DoesNotThrow_AndIncludesTaskNavigation()
     {
-        var (ctx, conn, svc) = await SetupAsync();
+        var (factory, conn, svc) = await SetupAsync();
         try
         {
             var created = await svc.CreateTaskAsync(new TaskItem
@@ -115,7 +117,7 @@ public class TaskUpdateTests
             await svc.EnsureInstancesAroundTodayAsync();
 
             // Same path PlanningService uses
-            var planning = new PlanningService(ctx, svc);
+            var planning = new PlanningService(factory, svc);
             var weekStart = DateTime.Today.AddDays(-((int)DateTime.Today.DayOfWeek + 6) % 7);
             var instances = (await planning.GetInstancesForWeekAsync(weekStart, weekStartsOnMonday: true)).ToList();
 
@@ -133,14 +135,14 @@ public class TaskUpdateTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task GetTaskById_IncludesCategoryRecurrenceReminders()
     {
-        var (ctx, conn, svc) = await SetupAsync();
+        var (factory, conn, svc) = await SetupAsync();
         try
         {
             var workout = await svc.GetTaskByIdAsync(TestDataSeeder.DailyWorkoutId);
@@ -152,14 +154,14 @@ public class TaskUpdateTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task UpdateRecurring_EntireSeries_PersistsEstimatedMinutes()
     {
-        var (ctx, conn, svc) = await SetupAsync();
+        var (factory, conn, svc) = await SetupAsync();
         try
         {
             var workout = await svc.GetTaskByIdAsync(TestDataSeeder.DailyWorkoutId);
@@ -179,7 +181,7 @@ public class TaskUpdateTests
 
             await svc.UpdateRecurringTaskAsync(workout.Id, null, updated, RecurrenceEditScope.EntireSeries);
 
-            ctx.ChangeTracker.Clear();
+            await using var ctx = factory.CreateDbContext();
             var row = await ctx.Tasks.AsNoTracking().FirstAsync(t => t.Id == workout.Id);
             Assert.Equal("Workout v3", row.Title);
             Assert.Equal(77, row.EstimatedMinutes);
@@ -187,7 +189,7 @@ public class TaskUpdateTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 

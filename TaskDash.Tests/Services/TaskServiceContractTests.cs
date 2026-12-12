@@ -15,10 +15,10 @@ public class TaskServiceContractTests
     [Fact]
     public async Task ITaskService_CreateGetUpdateDelete_Lifecycle()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
         try
         {
-            ITaskService svc = new TaskService(ctx, new RecurrenceEngine(ctx));
+            ITaskService svc = new TaskService(factory, new RecurrenceEngine(factory));
 
             var created = await svc.CreateTaskAsync(new TaskItem
             {
@@ -49,19 +49,20 @@ public class TaskServiceContractTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 
     [Fact]
     public async Task IPlanningService_GetInstancesForWeek_IsCallableAfterEdits()
     {
-        var (ctx, conn) = TestDbFactory.CreateSqliteInMemory();
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+            await using var ctx = factory.CreateDbContext();
         try
         {
             await TestDataSeeder.SeedAsync(ctx);
-            ITaskService tasks = new TaskService(ctx, new RecurrenceEngine(ctx));
-            IPlanningService planning = new PlanningService(ctx, tasks);
+            ITaskService tasks = new TaskService(factory, new RecurrenceEngine(factory));
+            IPlanningService planning = new PlanningService(factory, tasks);
 
             var one = (await tasks.GetActiveTasksAsync()).First();
             one.Title = one.Title + " (edited)";
@@ -76,7 +77,7 @@ public class TaskServiceContractTests
         finally
         {
             conn.Dispose();
-            ctx.Dispose();
+            
         }
     }
 }
