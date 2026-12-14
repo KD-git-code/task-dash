@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="TaskDash — Local-first desktop task dashboard">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F141E"/>
+      <stop offset="55%" stop-color="#151C2B"/>
+      <stop offset="100%" stop-color="#1A2234"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="22%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#F43F5E" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#6366F1" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#0F141E" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="iconGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F43F5E"/>
+      <stop offset="100%" stop-color="#FB7185"/>
+    </linearGradient>
+    <linearGradient id="pillGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#263349"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded dark card background -->
+  <rect width="1200" height="320" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#glow)"/>
+  <rect x="1" y="1" width="1198" height="318" rx="19" fill="none" stroke="#2A354A" stroke-width="1.5"/>
+
+  <!-- Subtle decorative grid dots on the right -->
+  <g fill="#475569" opacity="0.22">
+    <circle cx="960" cy="70" r="2.2"/><circle cx="995" cy="70" r="2.2"/><circle cx="1030" cy="70" r="2.2"/><circle cx="1065" cy="70" r="2.2"/><circle cx="1100" cy="70" r="2.2"/>
+    <circle cx="960" cy="105" r="2.2"/><circle cx="995" cy="105" r="2.2"/><circle cx="1030" cy="105" r="2.2"/><circle cx="1065" cy="105" r="2.2"/><circle cx="1100" cy="105" r="2.2"/>
+    <circle cx="960" cy="140" r="2.2"/><circle cx="995" cy="140" r="2.2"/><circle cx="1030" cy="140" r="2.2"/><circle cx="1065" cy="140" r="2.2"/><circle cx="1100" cy="140" r="2.2"/>
+    <circle cx="960" cy="175" r="2.2"/><circle cx="995" cy="175" r="2.2"/><circle cx="1030" cy="175" r="2.2"/><circle cx="1065" cy="175" r="2.2"/><circle cx="1100" cy="175" r="2.2"/>
+    <circle cx="960" cy="210" r="2.2"/><circle cx="995" cy="210" r="2.2"/><circle cx="1030" cy="210" r="2.2"/><circle cx="1065" cy="210" r="2.2"/><circle cx="1100" cy="210" r="2.2"/>
+    <circle cx="960" cy="245" r="2.2"/><circle cx="995" cy="245" r="2.2"/><circle cx="1030" cy="245" r="2.2"/><circle cx="1065" cy="245" r="2.2"/><circle cx="1100" cy="245" r="2.2"/>
+  </g>
+
+  <!-- App Icon Mark -->
+  <g transform="translate(96, 98)">
+    <rect width="124" height="124" rx="28" fill="#182030" stroke="#F43F5E" stroke-width="3"/>
+    <rect x="8" y="8" width="108" height="108" rx="22" fill="url(#iconGrad)" opacity="0.14"/>
+    <path d="M35 64 L54 83 L90 43" fill="none" stroke="#F43F5E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <text x="256" y="148" fill="#F8FAFC" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="56" font-weight="700" letter-spacing="-1">TaskDash</text>
+  <text x="258" y="190" fill="#94A3B8" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="22" font-weight="400">A fast, calm, local-first task dashboard for Windows.</text>
+
+  <!-- Feature Pills -->
+  <g transform="translate(258, 218)" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif" font-size="13.5" font-weight="600">
+    <rect x="0" y="0" width="118" height="32" rx="16" fill="url(#pillGrad)" stroke="#334155" stroke-width="1"/>
+    <text x="59" y="21" text-anchor="middle" fill="#E2E8F0">100% Offline</text>
+
+    <rect x="130" y="0" width="150" height="32" rx="16" fill="url(#pillGrad)" stroke="#334155" stroke-width="1"/>
+    <text x="205" y="21" text-anchor="middle" fill="#E2E8F0">SQLCipher + DPAPI</text>
+
+    <rect x="292" y="0" width="128" height="32" rx="16" fill="url(#pillGrad)" stroke="#334155" stroke-width="1"/>
+    <text x="356" y="21" text-anchor="middle" fill="#E2E8F0">Focus Mode</text>
+
+    <rect x="432" y="0" width="132" height="32" rx="16" fill="url(#pillGrad)" stroke="#334155" stroke-width="1"/>
+    <text x="498" y="21" text-anchor="middle" fill="#E2E8F0">Analytics</text>
+
+    <rect x="576" y="0" width="84" height="32" rx="16" fill="#F43F5E" fill-opacity="0.16" stroke="#F43F5E" stroke-width="1"/>
+    <text x="618" y="21" text-anchor="middle" fill="#FDA4AF">v1.0.0</text>
+  </g>
+</svg>
