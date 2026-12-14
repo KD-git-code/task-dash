@@ -1,6 +1,9 @@
-# Build results
+﻿# Build results
 [Bb]in/
 [Oo]bj/
+publish/
+dist/
+TestResults/
 
 # Visual Studio / VS Code cache and user files
 .vs/
@@ -9,3 +12,8 @@
 *.suo
 *.userosscache
 *.sln.docstates
+
+# Local database files
+*.db
+*.db-wal
+*.db-shm

@@ -134,6 +134,7 @@ public class RecurrenceEngine : IRecurrenceEngine
 
         var existingSet = existing.ToHashSet();
 
+        var added = 0;
         for (var d = from; d <= to; d = d.AddDays(1))
         {
             if (!ShouldOccurOn(task, d)) continue;
@@ -149,9 +150,11 @@ public class RecurrenceEngine : IRecurrenceEngine
                 ScheduledDate = d,
                 Status = status
             });
+            added++;
         }
 
-        await db.SaveChangesAsync(ct);
+        if (added > 0)
+            await db.SaveChangesAsync(ct);
     }
 
     public DateTime? GetNextOccurrence(TaskItem task, DateTime from, int maxDaysToSearch = 366)

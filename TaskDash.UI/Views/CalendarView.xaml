@@ -9,13 +9,21 @@
         </Grid.ColumnDefinitions>
 
         <DockPanel Grid.Column="0">
-            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="False">
                 <Button Content="◀" Width="36" Height="32" Click="PrevMonth_Click" Margin="0,0,8,0"
-                        Style="{StaticResource BtnGhost}"/>
-                <TextBlock x:Name="MonthHeader" Style="{StaticResource Text.PageTitle}" VerticalAlignment="Center"/>
+                        Style="{StaticResource BtnGhost}" AutomationProperties.Name="Previous month" ToolTip="Previous month"/>
+                <Border Width="210" ClipToBounds="True" VerticalAlignment="Center">
+                    <TextBlock x:Name="MonthHeader" Style="{StaticResource Text.PageTitle}"
+                               TextAlignment="Center" VerticalAlignment="Center">
+                        <TextBlock.RenderTransform>
+                            <TranslateTransform x:Name="MonthHeaderTransform" X="0"/>
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                </Border>
                 <Button Content="▶" Width="36" Height="32" Click="NextMonth_Click" Margin="8,0,0,0"
-                        Style="{StaticResource BtnGhost}"/>
-                <Button Content="Today" Style="{StaticResource BtnSecondary}" Click="GoToday_Click" Margin="16,0,0,0"/>
+                        Style="{StaticResource BtnGhost}" AutomationProperties.Name="Next month" ToolTip="Next month"/>
+                <Button Content="Today" Style="{StaticResource BtnSecondary}" Click="GoToday_Click"
+                        Height="32" Padding="14,0" Margin="14,0,0,0"/>
             </DockPanel>
 
             <UniformGrid x:Name="WeekdayHeaders" Rows="1" Columns="7" DockPanel.Dock="Top" Margin="0,0,0,4">
@@ -31,7 +39,13 @@
             <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Text.Meta}" Margin="0,8,0,0"
                        Text="Click a day for details. Past = success/danger heatmap · Future = faded accent."/>
 
-            <UniformGrid x:Name="MonthGrid" Rows="6" Columns="7"/>
+            <Grid ClipToBounds="True">
+                <UniformGrid x:Name="MonthGrid" Rows="6" Columns="7">
+                    <UniformGrid.RenderTransform>
+                        <TranslateTransform x:Name="MonthGridTransform" X="0"/>
+                    </UniformGrid.RenderTransform>
+                </UniformGrid>
+            </Grid>
         </DockPanel>
 
         <Border Grid.Column="2" Style="{StaticResource Card}" Padding="14">

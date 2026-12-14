@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using TaskDash.Application.Common;
 using TaskDash.Application.Interfaces;
 using TaskDash.Infrastructure.Data;
 
@@ -82,8 +83,17 @@ public class ExportService : IExportService
             GetDefaultExportFolder(),
             $"taskdash-export-{DateTime.Now:yyyyMMdd-HHmmss}.json");
 
+        var check = BackupPathValidator.ValidateExportFilePath(path, ".json");
+        if (!check.Succeeded)
+            throw new InvalidOperationException(check.Error ?? "Invalid export path.");
+
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
         var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
-        await File.WriteAllTextAsync(path, json, Encoding.UTF8);
+        var tmp = path + ".tmp";
+        await File.WriteAllTextAsync(tmp, json, Encoding.UTF8);
+        File.Move(tmp, path, overwrite: true);
         return path;
     }
 
@@ -121,7 +131,16 @@ public class ExportService : IExportService
             GetDefaultExportFolder(),
             $"taskdash-instances-{DateTime.Now:yyyyMMdd-HHmmss}.csv");
 
-        await File.WriteAllTextAsync(path, sb.ToString(), Encoding.UTF8);
+        var check = BackupPathValidator.ValidateExportFilePath(path, ".csv");
+        if (!check.Succeeded)
+            throw new InvalidOperationException(check.Error ?? "Invalid export path.");
+
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+        var tmp = path + ".tmp";
+        await File.WriteAllTextAsync(tmp, sb.ToString(), Encoding.UTF8);
+        File.Move(tmp, path, overwrite: true);
         return path;
     }
 

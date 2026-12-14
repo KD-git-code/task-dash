@@ -41,6 +41,7 @@ public sealed class ThemePalette
     public required Color AccentHover { get; init; }
     public required Color NavActiveBackground { get; init; }
     public required Color NavHoverBackground { get; init; }
+    public required Color NavActiveForeground { get; init; }
 
     // Semantic
     public required Color Success { get; init; }

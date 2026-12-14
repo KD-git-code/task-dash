@@ -13,6 +13,10 @@
     <sys:Double x:Key="Radius.Overlay">14</sys:Double>
     <sys:Double x:Key="Density.RowHeight">40</sys:Double>
     <sys:Double x:Key="Density.ControlHeight">34</sys:Double>
-    <sys:Double x:Key="Density.NavItemHeight">42</sys:Double>
+    <sys:Double x:Key="Density.NavItemHeight">40</sys:Double>
     <sys:Double x:Key="Density.ContentPadding">20</sys:Double>
+    <Thickness x:Key="Density.CardPadding">16</Thickness>
+    <Thickness x:Key="Density.RowPadding">12,10</Thickness>
+    <Thickness x:Key="Density.RowMargin">0,0,0,6</Thickness>
+    <Thickness x:Key="Density.PageMargin">28,22,28,22</Thickness>
 </ResourceDictionary>

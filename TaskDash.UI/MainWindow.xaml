@@ -3,9 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         xmlns:toasts="clr-namespace:TaskDash.UI.Toasts"
+        xmlns:ctrl="clr-namespace:TaskDash.UI.Controls"
         Title="TaskDash"
-        Height="720" Width="1180"
-        MinHeight="520" MinWidth="900"
+        Height="740" Width="1200"
+        MinHeight="520" MinWidth="880"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Theme.Background}"
         Foreground="{DynamicResource Theme.TextPrimary}"
@@ -15,7 +16,7 @@
         Closing="Window_Closing"
         Loaded="Window_Loaded">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="40"
+        <shell:WindowChrome CaptionHeight="42"
                             ResizeBorderThickness="6"
                             GlassFrameThickness="0"
                             CornerRadius="0"
@@ -24,127 +25,321 @@
 
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="40"/>
+            <RowDefinition Height="42"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
         <!-- Custom title bar -->
-        <Border Grid.Row="0" Background="{DynamicResource Theme.SidebarBackground}"
+        <Border x:Name="TitleBarBorder" Grid.Row="0" Background="{DynamicResource Theme.SidebarBackground}"
                 BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <!-- Minimal mark: rounded tile + check -->
-                    <Grid Width="18" Height="18" Margin="0,0,10,0" VerticalAlignment="Center">
-                        <Border CornerRadius="4" Background="{DynamicResource Theme.Accent}" Opacity="0.2"/>
-                        <Border CornerRadius="4" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1.5"/>
-                        <Path Data="M5,9.5 L8,12.5 L13,6.5"
+
+                <!-- Left: sidebar toggle + brand mark -->
+                <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
+                    <Button x:Name="SidebarToggleBtn" Style="{StaticResource CaptionButton}"
+                            Width="32" Height="30" Margin="0,0,8,0"
+                            Click="SidebarToggle_Click"
+                            ToolTip="Toggle sidebar"
+                            AutomationProperties.Name="Toggle sidebar"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Path Data="{StaticResource Icon.Sidebar}" Width="15" Height="15" Stretch="Uniform"
+                              Stroke="{DynamicResource Theme.TextSecondary}" StrokeThickness="1.6"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              Fill="Transparent"/>
+                    </Button>
+                    <Grid Width="20" Height="20" Margin="0,0,9,0" VerticalAlignment="Center">
+                        <Border CornerRadius="5" Background="{DynamicResource Theme.Accent}" Opacity="0.18"/>
+                        <Border CornerRadius="5" BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1.5"/>
+                        <Path Data="M5.5,10.2 L8.6,13.2 L14.5,6.8"
                               Stroke="{DynamicResource Theme.Accent}"
                               StrokeThickness="1.8"
                               StrokeStartLineCap="Round"
                               StrokeEndLineCap="Round"
                               StrokeLineJoin="Round"
-                              Width="18" Height="18"
+                              Width="20" Height="20"
                               Stretch="None"
                               HorizontalAlignment="Center"
                               VerticalAlignment="Center"/>
                     </Grid>
                     <TextBlock Text="TaskDash" FontFamily="{DynamicResource Font.Title}"
-                               FontSize="13" FontWeight="SemiBold"
+                               FontSize="13.5" FontWeight="SemiBold"
                                Foreground="{DynamicResource Theme.TextPrimary}"
                                VerticalAlignment="Center"/>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal"
+
+                <!-- Center: Quick Command Palette trigger -->
+                <Button Grid.Column="1" Click="OpenPalette_Click"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Height="28" MinWidth="240" MaxWidth="320" Padding="12,0"
+                        Background="{DynamicResource Theme.SurfaceSunken}"
+                        BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                        Style="{StaticResource BtnGhost}"
+                        AutomationProperties.Name="Open command palette"
+                        ToolTip="Command palette (Ctrl+K)"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <Grid Width="220">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Left">
+                            <Path Data="{StaticResource Icon.Search}" Width="12" Height="12" Stretch="Uniform"
+                                  Stroke="{DynamicResource Theme.TextMuted}" StrokeThickness="1.6"
+                                  Fill="Transparent" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="Jump to or run command…" FontSize="12"
+                                       Foreground="{DynamicResource Theme.TextMuted}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Center"
+                                Background="{DynamicResource Theme.Surface}"
+                                BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                                CornerRadius="4" Padding="5,1">
+                            <TextBlock Text="Ctrl+K" FontSize="10" Foreground="{DynamicResource Theme.TextMuted}"/>
+                        </Border>
+                    </Grid>
+                </Button>
+
+                <!-- Active Focus Timer Pill (visible only while focusing) -->
+                <Border x:Name="FocusPill" Grid.Column="2" Visibility="Collapsed"
+                        Background="{DynamicResource Theme.SurfaceElevated}"
+                        BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1"
+                        CornerRadius="14" Padding="10,3" Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Theme.Accent}" Margin="0,0,7,0"/>
+                        <TextBlock x:Name="FocusTimeText" Text="25:00" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Theme.TextPrimary}" VerticalAlignment="Center"/>
+                        <TextBlock Text=" · " FontSize="12" Foreground="{DynamicResource Theme.TextMuted}" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="FocusTitleText" MaxWidth="130" TextTrimming="CharacterEllipsis"
+                                   FontSize="12" Foreground="{DynamicResource Theme.TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <Button x:Name="FocusPauseBtn" Content="⏸" Style="{StaticResource BtnGhost}"
+                                BorderThickness="0" Padding="5,1" FontSize="11" ToolTip="Pause / Resume"
+                                AutomationProperties.Name="Pause or resume focus" Click="FocusPause_Click"/>
+                        <Button Content="✓" Style="{StaticResource BtnGhost}"
+                                BorderThickness="0" Padding="5,1" FontSize="11" ToolTip="Finish &amp; complete task"
+                                AutomationProperties.Name="Finish focus and complete task" Click="FocusComplete_Click"/>
+                        <Button Content="✕" Style="{StaticResource BtnGhost}"
+                                BorderThickness="0" Padding="5,1" FontSize="11" ToolTip="Stop &amp; log minutes"
+                                AutomationProperties.Name="Stop focus timer" Click="FocusStop_Click"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Right: window controls -->
+                <StackPanel Grid.Column="3" Orientation="Horizontal"
                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
                     <Button Content="&#x2013;" Style="{StaticResource CaptionButton}"
-                            Click="Minimize_Click" ToolTip="Minimize"/>
+                            Click="Minimize_Click" ToolTip="Minimize" AutomationProperties.Name="Minimize"/>
                     <Button x:Name="MaxRestoreButton" Content="&#x25A1;" Style="{StaticResource CaptionButton}"
-                            Click="MaxRestore_Click" ToolTip="Maximize"/>
+                            Click="MaxRestore_Click" ToolTip="Maximize" AutomationProperties.Name="Maximize"/>
                     <Button Content="&#x2715;" Style="{StaticResource CaptionButtonClose}"
-                            Click="Close_Click" ToolTip="Close"/>
+                            Click="Close_Click" ToolTip="Close to tray" AutomationProperties.Name="Close"/>
                 </StackPanel>
+
+                <!-- Translucent focus veil over titlebar (leaves caption buttons clickable) -->
+                <Border x:Name="TitleBarFocusVeil" Grid.Column="0" Grid.ColumnSpan="3"
+                        Background="#990B0E14" Visibility="Collapsed" Opacity="0"
+                        IsHitTestVisible="True"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
             </Grid>
         </Border>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="220"/>
+                <ColumnDefinition x:Name="SidebarColumn" Width="216"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <!-- Sidebar -->
-            <Border Grid.Column="0"
+            <Border x:Name="SidebarBorder" Grid.Column="0"
                     Background="{DynamicResource Theme.SidebarBackground}"
-                    Padding="14,16,14,16">
+                    BorderBrush="{DynamicResource Theme.BorderSubtle}"
+                    BorderThickness="0,0,1,0"
+                    Padding="10,14,10,14">
                 <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Top" Margin="4,0,4,20">
-                        <TextBlock Text="TaskDash" Style="{StaticResource Text.PageTitle}"
-                                   FontSize="20" Foreground="{DynamicResource Theme.TextOnSidebar}"/>
-                        <TextBlock Text="Local • Focused • Yours" Style="{StaticResource Text.Meta}"
-                                   Foreground="{DynamicResource Theme.TextOnSidebarMuted}" Margin="0,4,0,0"/>
-                        <Border Height="3" Width="36" CornerRadius="2"
-                                Background="{DynamicResource Theme.Accent}"
-                                HorizontalAlignment="Left" Margin="0,12,0,0"/>
-                    </StackPanel>
+                    <!-- Quick Add button in sidebar -->
+                    <Button x:Name="SidebarQuickAdd" DockPanel.Dock="Top"
+                            Style="{StaticResource BtnPrimary}"
+                            Height="36" Margin="2,0,2,14" Padding="10,0"
+                            Click="QuickAdd_Click"
+                            ToolTip="New task (N)"
+                            AutomationProperties.Name="New task">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                            <Path Data="{StaticResource Icon.Plus}" Width="13" Height="13" Stretch="Uniform"
+                                  Stroke="{DynamicResource Theme.TextOnAccent}" StrokeThickness="2"
+                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  VerticalAlignment="Center"/>
+                            <TextBlock x:Name="SidebarQuickAddLabel" Text="New task" Margin="8,0,0,0"
+                                       FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Theme.TextOnAccent}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
 
                     <StackPanel DockPanel.Dock="Top">
-                        <Button x:Name="NavToday" AutomationProperties.Name="Today" Style="{StaticResource NavButton}" Click="NavToday_Click" Tag="Today">
-                            <StackPanel Orientation="Horizontal">
-                                <Path Style="{StaticResource NavIcon}" Data="{StaticResource Icon.Today}"/>
-                                <TextBlock Text="Today" VerticalAlignment="Center"/>
-                            </StackPanel>
+                        <Button x:Name="NavToday" AutomationProperties.Name="Today" ToolTip="Today (1)"
+                                HorizontalContentAlignment="Stretch"
+                                Style="{StaticResource NavButton}" Click="NavToday_Click" Tag="Today">
+                            <DockPanel LastChildFill="True">
+                                <StackPanel x:Name="TodayBadges" DockPanel.Dock="Right" Orientation="Horizontal"
+                                            VerticalAlignment="Center">
+                                    <Ellipse x:Name="OverdueDot" Width="7" Height="7" Fill="{DynamicResource Theme.Danger}"
+                                             Margin="0,0,5,0" Visibility="Collapsed" ToolTip="Overdue tasks"/>
+                                    <Border x:Name="TodayCountPill" Visibility="Collapsed"
+                                            Background="{DynamicResource Theme.SurfaceElevated}"
+                                            CornerRadius="9" Padding="6,1" MinWidth="20">
+                                        <TextBlock x:Name="TodayCountText" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Theme.TextMuted}"
+                                                   HorizontalAlignment="Center"/>
+                                    </Border>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Path Style="{StaticResource NavIcon}" Data="{StaticResource Icon.Today}"/>
+                                    <TextBlock x:Name="LblToday" Text="Today" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DockPanel>
                         </Button>
-                        <Button x:Name="NavTasks" AutomationProperties.Name="Tasks" Style="{StaticResource NavButton}" Click="NavTasks_Click" Tag="Tasks">
+                        <Button x:Name="NavTasks" AutomationProperties.Name="Tasks" ToolTip="Tasks (2)"
+                                Style="{StaticResource NavButton}" Click="NavTasks_Click" Tag="Tasks">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource NavIcon}" Data="{StaticResource Icon.Tasks}"/>
-                                <TextBlock Text="Tasks" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblTasks" Text="Tasks" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="NavPlanning" AutomationProperties.Name="Planning" Style="{StaticResource NavButton}" Click="NavPlanning_Click" Tag="Planning">
+                        <Button x:Name="NavPlanning" AutomationProperties.Name="Planning" ToolTip="Planning (3)"
+                                Style="{StaticResource NavButton}" Click="NavPlanning_Click" Tag="Planning">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource NavIcon}" Data="{StaticResource Icon.Planning}"/>
-                                <TextBlock Text="Planning" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblPlanning" Text="Planning" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="NavCalendar" AutomationProperties.Name="Calendar" Style="{StaticResource NavButton}" Click="NavCalendar_Click" Tag="Calendar">
+                        <Button x:Name="NavCalendar" AutomationProperties.Name="Calendar" ToolTip="Calendar (4)"
+                                Style="{StaticResource NavButton}" Click="NavCalendar_Click" Tag="Calendar">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource NavIcon}" Data="{StaticResource Icon.Calendar}"/>
-                                <TextBlock Text="Calendar" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblCalendar" Text="Calendar" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="NavAnalytics" AutomationProperties.Name="Analytics" Style="{StaticResource NavButton}" Click="NavAnalytics_Click" Tag="Analytics">
+                        <Button x:Name="NavAnalytics" AutomationProperties.Name="Analytics" ToolTip="Analytics (5)"
+                                Style="{StaticResource NavButton}" Click="NavAnalytics_Click" Tag="Analytics">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource NavIcon}" Data="{StaticResource Icon.Analytics}"/>
-                                <TextBlock Text="Analytics" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblAnalytics" Text="Analytics" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
                     </StackPanel>
 
                     <StackPanel DockPanel.Dock="Bottom">
-                        <Button x:Name="NavSettings" AutomationProperties.Name="Settings" Style="{StaticResource NavButton}" Click="NavSettings_Click" Tag="Settings">
+                        <Border Height="1" Background="{DynamicResource Theme.BorderSubtle}" Margin="4,0,4,10"/>
+                        <Button x:Name="NavSettings" AutomationProperties.Name="Settings" ToolTip="Settings (6)"
+                                Style="{StaticResource NavButton}" Click="NavSettings_Click" Tag="Settings">
                             <StackPanel Orientation="Horizontal">
                                 <Path Style="{StaticResource NavIcon}" Data="{StaticResource Icon.Settings}"/>
-                                <TextBlock Text="Settings" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="LblSettings" Text="Settings" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <TextBlock Text="Ctrl+K  ·  N  ·  1–6  ·  F"
-                                   Style="{StaticResource Text.Meta}"
+                        <TextBlock x:Name="ShortcutHint" Text="N new · F find · 1–6 views"
+                                   Style="{StaticResource Text.Meta}" FontSize="11"
                                    Foreground="{DynamicResource Theme.TextOnSidebarMuted}"
-                                   Margin="8,12,0,0"/>
+                                   Margin="10,10,0,0"/>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <Border Grid.Column="1" Background="{DynamicResource Theme.Background}">
+            <!-- Sidebar Focus Veil (shown when focusing from Inspector) -->
+            <Border x:Name="SidebarFocusVeil" Grid.Column="0"
+                    Background="#990B0E14" Visibility="Collapsed" Opacity="0"
+                    IsHitTestVisible="True"/>
+
+            <!-- Content + Right Inspector Drawer + Toast Overlay -->
+            <Border x:Name="ContentBorder" Grid.Column="1" Background="{DynamicResource Theme.Background}">
                 <Grid>
-                    <ContentControl x:Name="ContentArea" Margin="24,20,24,20"/>
+                    <DockPanel>
+                        <ctrl:TaskInspectorControl x:Name="InspectorDrawer" DockPanel.Dock="Right"
+                                                   Width="0" Visibility="Collapsed"/>
+                        <Grid>
+                            <ContentControl x:Name="ContentArea" Margin="{DynamicResource Density.PageMargin}"/>
+                            <!-- Content-only veil (leaves InspectorDrawer un-dimmed when focusing from Inspector) -->
+                            <Border x:Name="ContentFocusVeil"
+                                    Background="#990B0E14" Visibility="Collapsed" Opacity="0"
+                                    IsHitTestVisible="True"/>
+                        </Grid>
+                    </DockPanel>
                     <toasts:ToastHost x:Name="ToastHostControl" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                                      Margin="0,0,16,16" MaxWidth="380"/>
+                                      Margin="0,0,18,18" MaxWidth="380"/>
                 </Grid>
             </Border>
+
+            <!-- Full-app Focus Mode Overlay (shown when focusing from any page outside Inspector) -->
+            <Grid x:Name="FullFocusOverlay" Grid.Column="0" Grid.ColumnSpan="2"
+                  Background="#B00B0E14" Visibility="Collapsed" Opacity="0"
+                  IsHitTestVisible="True">
+                <Border x:Name="CenteredFocusCard"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        MinWidth="380" MaxWidth="480"
+                        Background="{DynamicResource Theme.SurfaceElevated}"
+                        BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1.2"
+                        CornerRadius="16" Padding="32,26">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="36" ShadowDepth="10" Opacity="0.45" Color="#000000"/>
+                    </Border.Effect>
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="CenteredFocusTransform" Y="0"/>
+                    </Border.RenderTransform>
+                    <StackPanel HorizontalAlignment="Stretch">
+                        <!-- Top task title badge -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource Theme.Accent}"
+                                     VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="FOCUSING ON" Style="{StaticResource Text.Section}"
+                                       Foreground="{DynamicResource Theme.Accent}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <TextBlock x:Name="CenteredFocusTitleText"
+                                   Text="Task title"
+                                   FontFamily="{DynamicResource Font.Title}"
+                                   FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Theme.TextPrimary}"
+                                   TextAlignment="Center" TextWrapping="Wrap"
+                                   MaxWidth="410" Margin="0,0,0,18"/>
+
+                        <!-- Large timer display -->
+                        <TextBlock x:Name="CenteredFocusTimeText"
+                                   Text="25:00"
+                                   FontFamily="{DynamicResource Font.Title}"
+                                   FontSize="52" FontWeight="Light"
+                                   Foreground="{DynamicResource Theme.TextPrimary}"
+                                   HorizontalAlignment="Center" Margin="0,0,0,14"/>
+
+                        <ProgressBar x:Name="CenteredFocusProgress"
+                                     Minimum="0" Maximum="1" Value="0"
+                                     Height="5" Margin="0,0,0,8"
+                                     Foreground="{DynamicResource Theme.Accent}"
+                                     Background="{DynamicResource Theme.SurfaceSunken}"
+                                     BorderThickness="0"/>
+
+                        <TextBlock x:Name="CenteredFocusSubText"
+                                   Text="Stay with this one task — distraction-free."
+                                   FontSize="12" Foreground="{DynamicResource Theme.TextMuted}"
+                                   HorizontalAlignment="Center" Margin="0,0,0,22"/>
+
+                        <!-- Action buttons -->
+                        <UniformGrid Columns="3">
+                            <Button x:Name="CenteredFocusPauseBtn" Content="⏸ Pause"
+                                    Style="{StaticResource BtnGhost}" Padding="12,10" FontSize="13"
+                                    Margin="0,0,6,0" Click="FocusPause_Click"/>
+                            <Button Content="✓ Complete" Style="{StaticResource BtnPrimary}"
+                                    Padding="12,10" FontSize="13" Margin="3,0,3,0"
+                                    ToolTip="Finish &amp; mark task complete"
+                                    Click="FocusComplete_Click"/>
+                            <Button Content="✕ Stop" Style="{StaticResource BtnGhost}"
+                                    Padding="12,10" FontSize="13" Margin="6,0,0,0"
+                                    ToolTip="Stop focus &amp; log elapsed minutes"
+                                    Click="FocusStop_Click"/>
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </Grid>
     </Grid>
 </Window>

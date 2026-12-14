@@ -44,6 +44,7 @@
             <SolidColorBrush x:Key="Theme.AccentHover" Color="#FB7185"/>
             <SolidColorBrush x:Key="Theme.NavActiveBackground" Color="#336366F1"/>
             <SolidColorBrush x:Key="Theme.NavHoverBackground" Color="#1A6366F1"/>
+            <SolidColorBrush x:Key="Theme.NavActiveForeground" Color="#6366F1"/>
             <SolidColorBrush x:Key="Theme.Success" Color="#22C55E"/>
             <SolidColorBrush x:Key="Theme.Warning" Color="#F59E0B"/>
             <SolidColorBrush x:Key="Theme.Danger" Color="#F43F5E"/>

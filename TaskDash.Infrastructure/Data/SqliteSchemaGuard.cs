@@ -155,6 +155,12 @@ public static class SqliteSchemaGuard
                     ("TasksFilterJson", "ALTER TABLE \"AppSettings\" ADD COLUMN \"TasksFilterJson\" TEXT NULL"),
                     ("RestoreHotkey", "ALTER TABLE \"AppSettings\" ADD COLUMN \"RestoreHotkey\" TEXT NOT NULL DEFAULT 'Ctrl+Shift+T'"),
                     ("LastAutoBackupAt", "ALTER TABLE \"AppSettings\" ADD COLUMN \"LastAutoBackupAt\" TEXT NULL"),
+                    ("CustomBackupFolder", "ALTER TABLE \"AppSettings\" ADD COLUMN \"CustomBackupFolder\" TEXT NULL"),
+                    ("EncryptDatabaseAtRest", "ALTER TABLE \"AppSettings\" ADD COLUMN \"EncryptDatabaseAtRest\" INTEGER NOT NULL DEFAULT 0"),
+                    ("CarryIncompleteDailyToToday", "ALTER TABLE \"AppSettings\" ADD COLUMN \"CarryIncompleteDailyToToday\" INTEGER NOT NULL DEFAULT 0"),
+                    ("StartWithWindows", "ALTER TABLE \"AppSettings\" ADD COLUMN \"StartWithWindows\" INTEGER NOT NULL DEFAULT 0"),
+                    ("KeepRunningInTrayOnClose", "ALTER TABLE \"AppSettings\" ADD COLUMN \"KeepRunningInTrayOnClose\" INTEGER NOT NULL DEFAULT 1"),
+                    ("HasCompletedOnboarding", "ALTER TABLE \"AppSettings\" ADD COLUMN \"HasCompletedOnboarding\" INTEGER NOT NULL DEFAULT 0"),
                 };
 
                 foreach (var (name, sql) in settingsColumns)
@@ -179,6 +185,102 @@ public static class SqliteSchemaGuard
         {
             log?.LogError(ex, "SQLite schema repair failed");
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Enables WAL journaling + NORMAL sync + foreign keys for crash resilience and non-blocking reads.
+    /// </summary>
+    public static async Task EnableWalModeAsync(TaskDashDbContext db, ILogger? log = null)
+    {
+        if (!db.Database.IsSqlite()) return;
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;");
+            log?.LogInformation("SQLite WAL mode enabled");
+        }
+        catch (Exception ex)
+        {
+            log?.LogWarning(ex, "Could not enable WAL mode");
+        }
+    }
+
+    /// <summary>
+    /// Runs PRAGMA quick_check; returns true iff SQLite reports "ok".
+    /// </summary>
+    public static async Task<bool> CheckIntegrityAsync(TaskDashDbContext db, ILogger? log = null)
+    {
+        if (!db.Database.IsSqlite()) return true;
+        try
+        {
+            var conn = db.Database.GetDbConnection();
+            if (conn.State != ConnectionState.Open)
+                await conn.OpenAsync();
+
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandText = "PRAGMA quick_check;";
+            var result = (await cmd.ExecuteScalarAsync())?.ToString();
+            var ok = string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase);
+            if (!ok)
+                log?.LogError("SQLite PRAGMA quick_check failed: {Result}", result);
+            else
+                log?.LogInformation("SQLite integrity quick_check passed");
+            return ok;
+        }
+        catch (Exception ex)
+        {
+            log?.LogError(ex, "SQLite integrity quick_check threw");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Flushes WAL into the main .db file prior to copying for pre-migration or encryption snapshots.
+    /// </summary>
+    public static async Task CheckpointWalAsync(TaskDashDbContext db, ILogger? log = null)
+    {
+        if (!db.Database.IsSqlite()) return;
+        try
+        {
+            await db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);");
+        }
+        catch (Exception ex)
+        {
+            log?.LogWarning(ex, "WAL checkpoint failed");
+        }
+    }
+
+    /// <summary>
+    /// Copies taskdash.db before applying pending EF migrations and prunes older snapshots.
+    /// </summary>
+    public static string? BackupBeforeMigration(string dbPath, ILogger? log = null, int retainCount = 3)
+    {
+        try
+        {
+            if (string.IsNullOrWhiteSpace(dbPath) || !File.Exists(dbPath))
+                return null;
+
+            var dir = Path.GetDirectoryName(dbPath) ?? ".";
+            var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            var backupPath = Path.Combine(dir, $"taskdash.pre-migration-{stamp}.db");
+            File.Copy(dbPath, backupPath, overwrite: true);
+            log?.LogInformation("Created pre-migration database snapshot: {BackupPath}", backupPath);
+
+            var existing = Directory.GetFiles(dir, "taskdash.pre-migration-*.db")
+                .Select(f => new FileInfo(f))
+                .OrderByDescending(f => f.CreationTimeUtc)
+                .ToList();
+            foreach (var old in existing.Skip(Math.Max(1, retainCount)))
+            {
+                try { old.Delete(); } catch { }
+            }
+
+            return backupPath;
+        }
+        catch (Exception ex)
+        {
+            log?.LogWarning(ex, "Pre-migration database snapshot failed");
+            return null;
         }
     }
 

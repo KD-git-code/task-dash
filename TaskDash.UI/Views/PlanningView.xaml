@@ -3,16 +3,29 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ctrl="clr-namespace:TaskDash.UI.Controls">
     <DockPanel Margin="4">
-        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-            <TextBlock x:Name="WeekHeader" Style="{StaticResource Text.PageTitle}" VerticalAlignment="Center"/>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12" LastChildFill="False">
+            <Border ClipToBounds="True" VerticalAlignment="Center">
+                <TextBlock x:Name="WeekHeader" Style="{StaticResource Text.PageTitle}" VerticalAlignment="Center">
+                    <TextBlock.RenderTransform>
+                        <TranslateTransform x:Name="WeekHeaderTransform" X="0"/>
+                    </TextBlock.RenderTransform>
+                </TextBlock>
+            </Border>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Print / PDF" Style="{StaticResource BtnSubtle}" Click="PrintWeek_Click" Margin="0,0,10,0"/>
                 <Button Content="← Prev" Style="{StaticResource BtnGhost}" Click="PrevWeek_Click" Margin="0,0,6,0"/>
                 <Button Content="Today" Style="{StaticResource BtnSecondary}" Click="ThisWeek_Click" Margin="0,0,6,0"/>
                 <Button Content="Next →" Style="{StaticResource BtnGhost}" Click="NextWeek_Click"/>
             </StackPanel>
         </DockPanel>
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-            <StackPanel x:Name="DaysPanel"/>
+            <Grid ClipToBounds="True">
+                <StackPanel x:Name="DaysPanel">
+                    <StackPanel.RenderTransform>
+                        <TranslateTransform x:Name="DaysPanelTransform" X="0"/>
+                    </StackPanel.RenderTransform>
+                </StackPanel>
+            </Grid>
         </ScrollViewer>
     </DockPanel>
 </UserControl>

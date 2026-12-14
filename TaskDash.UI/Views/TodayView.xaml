@@ -6,73 +6,130 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,16" LastChildFill="False">
+        <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
             <TextBlock x:Name="DateHeader" Style="{StaticResource Text.PageTitle}"
                        VerticalAlignment="Center"/>
-            <Button DockPanel.Dock="Right" Content="+ Quick Add" Style="{StaticResource BtnPrimary}"
-                    Click="AddTask_Click" VerticalAlignment="Center"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="{DynamicResource Theme.SurfaceSunken}"
+                        BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                        CornerRadius="8" Padding="2" Margin="0,0,10,0" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="LayoutSingleBtn" Content="☰ Single"
+                                Style="{StaticResource BtnSecondary}" BorderThickness="0"
+                                Padding="10,4" FontSize="11.5"
+                                ToolTip="Single vertical list"
+                                AutomationProperties.Name="Single list layout"
+                                Click="LayoutSingle_Click"/>
+                        <Button x:Name="LayoutSplitBtn" Content="◫ Split"
+                                Style="{StaticResource BtnGhost}" BorderThickness="0"
+                                Padding="10,4" FontSize="11.5"
+                                ToolTip="Split view: Today on left, Overdue &amp; Upcoming on right"
+                                AutomationProperties.Name="Split two-column layout"
+                                Click="LayoutSplit_Click"/>
+                    </StackPanel>
+                </Border>
+                <Button Content="+ New Task" Style="{StaticResource BtnPrimary}"
+                        Click="AddTask_Click" VerticalAlignment="Center"/>
+            </StackPanel>
         </DockPanel>
 
-        <Border x:Name="ProgressCard" Grid.Row="1" Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,12">
+        <!-- Inline Quick-Add bar with smart syntax preview -->
+        <Border Grid.Row="1" Background="{DynamicResource Theme.Surface}"
+                BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                CornerRadius="10" Padding="12,6" Margin="0,0,0,12">
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Path Grid.Column="0" Data="{StaticResource Icon.Plus}" Width="14" Height="14" Stretch="Uniform"
+                          Stroke="{DynamicResource Theme.Accent}" StrokeThickness="2"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                          VerticalAlignment="Center" Margin="2,0,10,0"/>
+                    <Grid Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="QuickAddPlaceholder" Text="Add a task… e.g. Workout tomorrow 7am #fitness !high ~30m"
+                                   FontSize="13" Foreground="{DynamicResource Theme.TextMuted}"
+                                   VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                        <TextBox x:Name="QuickAddBox" Background="Transparent" BorderThickness="0"
+                                 Padding="4,6" FontSize="13.5"
+                                 AutomationProperties.Name="Quick add task"
+                                 TextChanged="QuickAddBox_TextChanged"
+                                 KeyDown="QuickAddBox_KeyDown"/>
+                    </Grid>
+                    <Button x:Name="QuickAddSubmitBtn" Grid.Column="2" Content="Add"
+                            Style="{StaticResource BtnSecondary}" Padding="12,5" FontSize="12"
+                            Visibility="Collapsed" Click="QuickAddSubmit_Click"/>
+                </Grid>
+                <WrapPanel x:Name="QuickAddPreviewPanel" Visibility="Collapsed" Margin="26,4,0,2"/>
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="ProgressCard" Grid.Row="2" Style="{StaticResource Card}" Margin="0,0,0,14" Padding="18,14">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel>
-                    <TextBlock Text="TODAY'S PROGRESS" Style="{StaticResource Text.Section}"/>
+                    <TextBlock Text="TODAY'S FOCUS" Style="{StaticResource Text.Section}"/>
                     <TextBlock x:Name="ProgressText" FontSize="16" FontWeight="SemiBold"
                                Foreground="{DynamicResource Theme.TextPrimary}" Margin="0,4,0,0"/>
                 </StackPanel>
-                <ProgressBar x:Name="ProgressBar" Grid.Column="1" Width="160" Height="8"
-                             Maximum="100" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                    <TextBlock x:Name="ProgressPercentText" FontSize="12" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Theme.TextMuted}" HorizontalAlignment="Right" Margin="0,0,0,4"/>
+                    <ProgressBar x:Name="ProgressBar" Width="180" Height="8" Maximum="100"/>
+                </StackPanel>
             </Grid>
         </Border>
 
-        <!-- Sticky header strip -->
-        <DockPanel Grid.Row="2">
-            <Border x:Name="StickyHeader" DockPanel.Dock="Top" Style="{StaticResource SectionStickyHeader}"
-                    Visibility="Collapsed">
-                <TextBlock x:Name="StickyHeaderText" FontSize="12" FontWeight="SemiBold"
-                           Foreground="{DynamicResource Theme.TextMuted}"/>
-            </Border>
-            <ScrollViewer x:Name="StreamScroll" VerticalScrollBarVisibility="Auto"
-                          ScrollChanged="StreamScroll_ScrollChanged">
-                <StackPanel>
-                    <ItemsControl x:Name="StreamList">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <ContentControl Content="{Binding}">
-                                    <ContentControl.Style>
-                                        <Style TargetType="ContentControl">
-                                            <Setter Property="Template">
-                                                <Setter.Value>
-                                                    <ControlTemplate TargetType="ContentControl">
-                                                        <ContentPresenter/>
-                                                    </ControlTemplate>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Style>
-                                    </ContentControl.Style>
-                                </ContentControl>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <StackPanel x:Name="EmptyState" Style="{StaticResource EmptyStatePanel}" Visibility="Collapsed">
-                        <TextBlock Text="You're clear for today" FontSize="16" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Theme.TextPrimary}"
-                                   HorizontalAlignment="Center"/>
-                        <TextBlock Text="Nothing overdue and nothing scheduled. Add a task to get started."
-                                   Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
-                                   TextAlignment="Center" Margin="0,8,0,16" MaxWidth="320"/>
-                        <Button Content="+ Add task" Style="{StaticResource BtnPrimary}"
-                                HorizontalAlignment="Center" Click="AddTask_Click"/>
-                    </StackPanel>
+        <!-- Task stream -->
+        <ScrollViewer x:Name="StreamScroll" Grid.Row="3" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <ItemsControl x:Name="StreamList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <ContentControl Content="{Binding}">
+                                <ContentControl.Style>
+                                    <Style TargetType="ContentControl">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="ContentControl">
+                                                    <ContentPresenter/>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </ContentControl.Style>
+                            </ContentControl>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel x:Name="EmptyState" Style="{StaticResource EmptyStatePanel}" Visibility="Collapsed">
+                    <Border Width="48" Height="48" CornerRadius="24"
+                            Background="{DynamicResource Theme.NavActiveBackground}"
+                            HorizontalAlignment="Center" Margin="0,0,0,14">
+                        <Path Data="M6,12 L10,16 L18,8" Width="22" Height="22" Stretch="Uniform"
+                              Stroke="{DynamicResource Theme.Accent}" StrokeThickness="2.2"
+                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="You're all clear" FontSize="17" FontWeight="SemiBold"
+                               Foreground="{DynamicResource Theme.TextPrimary}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="Nothing overdue and nothing scheduled. Enjoy the quiet or add a focus item."
+                               Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                               TextAlignment="Center" Margin="0,6,0,18" MaxWidth="320"/>
+                    <Button Content="+ Add task" Style="{StaticResource BtnPrimary}"
+                            HorizontalAlignment="Center" Click="AddTask_Click"/>
                 </StackPanel>
-            </ScrollViewer>
-        </DockPanel>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

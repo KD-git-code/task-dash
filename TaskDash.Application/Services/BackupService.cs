@@ -1,6 +1,8 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
+using TaskDash.Application.Common;
 using TaskDash.Application.Interfaces;
 using TaskDash.Domain.Entities;
 using TaskDash.Infrastructure.Data;
@@ -29,6 +31,18 @@ public class BackupService : IBackupService
 
     public string GetBackupFolder()
     {
+        try
+        {
+            var s = _settings.GetAsync().GetAwaiter().GetResult();
+            if (!string.IsNullOrWhiteSpace(s.CustomBackupFolder))
+            {
+                var check = BackupPathValidator.ValidateBackupFolder(s.CustomBackupFolder);
+                if (check.Succeeded)
+                    return s.CustomBackupFolder;
+            }
+        }
+        catch { }
+
         var folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "TaskDash", "Backups");
@@ -40,6 +54,10 @@ public class BackupService : IBackupService
     {
         await using var db = CreateDb();
         var folder = targetFolder ?? GetBackupFolder();
+        var folderCheck = BackupPathValidator.ValidateBackupFolder(folder);
+        if (!folderCheck.Succeeded)
+            throw new InvalidOperationException(folderCheck.Error ?? "Invalid backup folder.");
+
         Directory.CreateDirectory(folder);
 
         var prefix = isAutomatic ? "auto" : "manual";
@@ -109,7 +127,8 @@ public class BackupService : IBackupService
             }).ToList()
         };
 
-        await File.WriteAllTextAsync(path, JsonSerializer.Serialize(payload, JsonOpts));
+        var json = JsonSerializer.Serialize(payload, JsonOpts);
+        await WriteFileAtomicallyAsync(path, json);
 
         if (isAutomatic)
         {
@@ -122,9 +141,29 @@ public class BackupService : IBackupService
         return path;
     }
 
+    private static async Task WriteFileAtomicallyAsync(string targetPath, string content)
+    {
+        var tmpPath = targetPath + ".tmp";
+        try
+        {
+            var bytes = Encoding.UTF8.GetBytes(content);
+            await using (var fs = new FileStream(tmpPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+            {
+                await fs.WriteAsync(bytes);
+                await fs.FlushAsync();
+                fs.Flush(flushToDisk: true);
+            }
+            File.Move(tmpPath, targetPath, overwrite: true);
+        }
+        catch
+        {
+            try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+            throw;
+        }
+    }
+
     public async Task<string?> RunAutoBackupIfDueAsync(TimeSpan? minInterval = null)
     {
-        await using var db = CreateDb();
         var s = await _settings.GetAsync();
         if (!s.AutoBackupEnabled) return null;
 
@@ -163,14 +202,48 @@ public class BackupService : IBackupService
 
     public async Task<ImportResult> ImportJsonAsync(string filePath, bool merge = true)
     {
-        await using var db = CreateDb();
-        if (!File.Exists(filePath))
+        if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
             throw new FileNotFoundException("Backup file not found.", filePath);
 
-        var json = await File.ReadAllTextAsync(filePath);
-        var payload = JsonSerializer.Deserialize<BackupPayload>(json, JsonOpts)
-                      ?? throw new InvalidOperationException("Could not parse backup JSON.");
+        const long maxBackupBytes = 50L * 1024 * 1024;
+        var info = new FileInfo(filePath);
+        if (info.Length == 0)
+            throw new InvalidOperationException("Backup file is empty.");
+        if (info.Length > maxBackupBytes)
+            throw new InvalidOperationException("Backup file exceeds the 50 MB safety limit.");
 
+        var json = await File.ReadAllTextAsync(filePath, Encoding.UTF8);
+
+        // Structural JSON pre-validation before touching the database
+        BackupPayload payload;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                throw new InvalidOperationException("Invalid backup format: root must be a JSON object.");
+
+            var hasTasksProp = doc.RootElement.EnumerateObject()
+                .Any(p => string.Equals(p.Name, "tasks", StringComparison.OrdinalIgnoreCase));
+            if (!hasTasksProp)
+                throw new InvalidOperationException("Invalid backup format: missing 'Tasks' collection.");
+
+            payload = JsonSerializer.Deserialize<BackupPayload>(json, JsonOpts)
+                      ?? throw new InvalidOperationException("Could not parse backup JSON.");
+        }
+        catch (JsonException jex)
+        {
+            throw new InvalidOperationException($"Malformed JSON backup: {jex.Message}", jex);
+        }
+
+        if (payload.FormatVersion is < 1 or > 2)
+            throw new InvalidOperationException($"Unsupported backup format version: {payload.FormatVersion}.");
+        if (payload.Tasks == null)
+            throw new InvalidOperationException("Backup contains no tasks array.");
+
+        await using var db = CreateDb();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        try
+        {
         var result = new ImportResult();
 
         // Categories by name
@@ -307,8 +380,15 @@ public class BackupService : IBackupService
             await db.SaveChangesAsync();
         }
 
+        await tx.CommitAsync();
         result.Message = $"Imported {result.TasksImported} tasks, {result.InstancesImported} instances, {result.CategoriesImported} categories.";
         return result;
+        }
+        catch
+        {
+            await tx.RollbackAsync();
+            throw;
+        }
     }
 
     // ---- DTOs ----

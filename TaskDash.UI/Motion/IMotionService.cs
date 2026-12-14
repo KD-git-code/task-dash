@@ -10,6 +10,8 @@ namespace TaskDash.UI.Motion;
 public interface IMotionService
 {
     bool Enabled { get; set; }
+    /// <summary>True only when both app animations and OS ClientAreaAnimation are enabled.</summary>
+    bool EffectiveEnabled { get; }
 
     Task FadeAsync(UIElement element, double from, double to, int ms = 150);
     Task TranslateAsync(UIElement element, double fromX, double toX, double fromY, double toY, int ms = 150);

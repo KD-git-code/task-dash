@@ -53,6 +53,32 @@ public static class WindowsToastService
         }
     }
 
+    public static void ShowFocusCompleteToast(string taskTitle, int loggedMinutes)
+    {
+        EnsureActivationHandler();
+
+        try
+        {
+            var body = loggedMinutes > 0
+                ? $"Session finished for \"{taskTitle}\" ({loggedMinutes}m logged)."
+                : $"Session finished for \"{taskTitle}\".";
+
+            var builder = new ToastContentBuilder()
+                .AddText("TaskDash — Focus Complete")
+                .AddText(body)
+                .AddArgument("action", ActionOpen)
+                .AddButton(new ToastButton()
+                    .SetContent("Open")
+                    .AddArgument("action", ActionOpen));
+
+            builder.Show();
+        }
+        catch
+        {
+            // Fallback or ignore if toasts are disabled/unavailable
+        }
+    }
+
     public static void ShowReminderToast(
         Guid reminderId,
         Guid taskId,
@@ -121,7 +147,10 @@ public static class WindowsToastService
             {
                 case ActionComplete:
                     if (instanceId != Guid.Empty)
+                    {
                         await taskService.CompleteInstanceAsync(instanceId);
+                        AppEvents.RaiseDataChanged();
+                    }
                     if (reminderId != Guid.Empty)
                         await monitor.MarkTriggeredAsync(reminderId);
                     break;

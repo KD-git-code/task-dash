@@ -1,4 +1,4 @@
-// Prefer WPF types when both WPF and WinForms are referenced (tray icon).
+// Common WPF type aliases.
 global using Button = System.Windows.Controls.Button;
 global using CheckBox = System.Windows.Controls.CheckBox;
 global using MessageBox = System.Windows.MessageBox;

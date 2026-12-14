@@ -155,15 +155,15 @@ Design north star (from review): *minimal, structured, responsive, tactile, unob
 
 **Outcome:** The app no longer feels like mixed default WPF + custom islands.
 
-- [ ] Lock semantic colour tokens (surfaces, text, border, accent, danger/success) and audit remaining hard-coded brushes
-- [ ] Finalize typography scale (page / section / body / meta); optionally bundle Inter or Manrope, else standardize on Segoe UI Variable
-- [ ] Spacing system (4 / 8 / 12 / 16 / 24 / 32) and corner radii (controls 8–10, cards 12) as shared resources
-- [ ] Consistent icon set (e.g. Lucide or Material Symbols), local assets only
-- [ ] Custom window chrome (title bar + accent mark); drop stock “generic window” feel
-- [ ] Navigation polish: icons, active indicator, hover, optional collapsible sidebar
-- [ ] Split theme resources for maintainability (`Colors`, `Typography`, `Spacing`, control dictionaries) without breaking `ThemeManager`
-- [ ] Density toggle (Comfortable / Compact) via shared metrics
-- [ ] High-contrast theme preset for accessibility
+- [x] Lock semantic colour tokens (surfaces, text, border, accent, danger/success) and audit remaining hard-coded brushes
+- [x] Finalize typography scale (page / section / body / meta); optionally bundle Inter or Manrope, else standardize on Segoe UI Variable
+- [x] Spacing system (4 / 8 / 12 / 16 / 24 / 32) and corner radii (controls 8–10, cards 12) as shared resources
+- [x] Consistent icon set (e.g. Lucide or Material Symbols), local assets only
+- [x] Custom window chrome (title bar + accent mark); drop stock “generic window” feel
+- [x] Navigation polish: icons, active indicator, hover, optional collapsible sidebar
+- [x] Split theme resources for maintainability (`Colors`, `Typography`, `Spacing`, control dictionaries) without breaking `ThemeManager`
+- [x] Density toggle (Comfortable / Compact) via shared metrics
+- [x] High-contrast theme preset for accessibility
 
 ---
 
@@ -172,15 +172,15 @@ Design north star (from review): *minimal, structured, responsive, tactile, unob
 
 **Outcome:** Today, Tasks, Calendar, Planning, Analytics, and dialogs feel designed—not only functional.
 
-- [ ] **Today:** compact progress header; less nested cards; task list as primary focus; clearer overdue / today / upcoming hierarchy
-- [ ] **Tasks:** custom row template (or carefully styled grid)—priority marks, category/tag chips, status; contextual actions instead of always-visible Edit/Archive/Delete
-- [ ] **Tasks:** stronger empty states; flexible columns; search/filter polish
-- [ ] **Calendar:** fully theme-aware heatmap (no palette that fights the active theme); clearer today vs selected; subtler task marks
-- [ ] **Planning:** stronger week timeline / daily grouping; today highlight; clearer scheduled vs unscheduled
-- [ ] **Analytics:** 2–3 meaningful charts only (trends, consistency, categories / streak if reliable)—not a chart dump
-- [ ] Reusable dialogs / flyouts; inline validation on New/Edit Task (not only MessageBox)
-- [ ] Standardize control states: default / hover / pressed / focus / disabled / selected / loading
-- [ ] Empty states with a single primary action on each major view
+- [x] **Today:** compact progress header; less nested cards; task list as primary focus; clearer overdue / today / upcoming hierarchy
+- [x] **Tasks:** custom row template (or carefully styled grid)—priority marks, category/tag chips, status; contextual actions instead of always-visible Edit/Archive/Delete
+- [x] **Tasks:** stronger empty states; flexible columns; search/filter polish
+- [x] **Calendar:** fully theme-aware heatmap (no palette that fights the active theme); clearer today vs selected; subtler task marks
+- [x] **Planning:** stronger week timeline / daily grouping; today highlight; clearer scheduled vs unscheduled
+- [x] **Analytics:** 2–3 meaningful charts only (trends, consistency, categories / streak if reliable)—not a chart dump
+- [x] Reusable dialogs / flyouts; inline validation on New/Edit Task (not only MessageBox)
+- [x] Standardize control states: default / hover / pressed / focus / disabled / selected / loading
+- [x] Empty states with a single primary action on each major view
 
 ---
 
@@ -189,18 +189,18 @@ Design north star (from review): *minimal, structured, responsive, tactile, unob
 
 **Outcome:** Keyboard-first paths work; motion communicates state, never distracts.
 
-- [ ] Page transitions ~120–180ms fade (optional); no elaborate choreography
-- [ ] Task completion feedback (checkbox + brief strike/fade); progress update
-- [ ] In-app toast stack (save / archive / backup) with short slide-fade; offline only
-- [ ] Undo complete/archive via short-lived toast action
-- [ ] Dialog open/close: light fade/scale
-- [ ] Reduced-motion setting; respect OS “show animations” preference
-- [ ] Documented keyboard map (e.g. `N` new, `F` search, `1–5` nav, `Space` complete, `Esc` dismiss)
-- [ ] Visible focus rings; `AutomationProperties.Name` on icon-only controls and calendar cells
-- [ ] Text scale (system DPI and/or 100 / 125 / 150% in Settings)
-- [ ] Command palette (`Ctrl+K`) — jump to views, new task, settings, theme
-- [ ] Optional global hotkey → quick-capture (title only)
-- [ ] Persist UI state (last view, filters, window size) in `AppSettings`
+- [x] Page transitions ~120–180ms fade (optional); no elaborate choreography
+- [x] Task completion feedback (checkbox + brief strike/fade); progress update
+- [x] In-app toast stack (save / archive / backup) with short slide-fade; offline only
+- [x] Undo complete/archive via short-lived toast action
+- [x] Dialog open/close: light fade/scale
+- [x] Reduced-motion setting; respect OS “show animations” preference
+- [x] Documented keyboard map (e.g. `N` new, `F` search, `1–5` nav, `Space` complete, `Esc` dismiss)
+- [x] Visible focus rings; `AutomationProperties.Name` on icon-only controls and calendar cells
+- [x] Text scale (system DPI and/or 100 / 125 / 150% in Settings)
+- [x] Command palette (`Ctrl+K`) — jump to views, new task, settings, theme
+- [x] Optional global hotkey → quick-capture (title only)
+- [x] Persist UI state (last view, filters, window size) in `AppSettings`
 
 ---
 
@@ -209,16 +209,16 @@ Design north star (from review): *minimal, structured, responsive, tactile, unob
 
 **Outcome:** Easier to change features without hunting code-behind or fighting EF tracking.
 
-- [ ] `IDbContextFactory` or per-operation scopes (stop long-lived scoped services from the root provider)
-- [ ] Navigation service + view state preservation / optional view cache (stop full recreate losing filters)
-- [ ] Move form → `TaskItem` mapping and validation into application services; Views stay presentation-first
-- [ ] CommunityToolkit.Mvvm commands consistently on major screens
-- [ ] `Result` / validation returns from save paths instead of throw-only + MessageBox
-- [ ] EF migrations + `Database.Migrate()` for shipped schema (phase out ad-hoc `ALTER` where possible)
-- [ ] Background worker lifecycle: reminders, auto-backup, light maintenance — cancellable, non-blocking, logged
-- [ ] Expand contract tests on `ITaskService` / `IPlanningService`; keep domain rules in tests
-- [ ] `ILogger` → AppData rolling file; no task titles/notes at default Info level
-- [ ] Nullable / analyzer warnings-as-errors on Domain + Application
+- [x] `IDbContextFactory` or per-operation scopes (stop long-lived scoped services from the root provider)
+- [x] Navigation service + view state preservation / optional view cache (stop full recreate losing filters)
+- [x] Move form → `TaskItem` mapping and validation into application services; Views stay presentation-first
+- [x] CommunityToolkit.Mvvm commands consistently on major screens
+- [x] `Result` / validation returns from save paths instead of throw-only + MessageBox
+- [x] EF migrations + `Database.Migrate()` for shipped schema (phase out ad-hoc `ALTER` where possible)
+- [x] Background worker lifecycle: reminders, auto-backup, light maintenance — cancellable, non-blocking, logged
+- [x] Expand contract tests on `ITaskService` / `IPlanningService`; keep domain rules in tests
+- [x] `ILogger` → AppData rolling file; no task titles/notes at default Info level
+- [x] Nullable / analyzer warnings-as-errors on Domain + Application
 
 ---
 
@@ -227,14 +227,14 @@ Design north star (from review): *minimal, structured, responsive, tactile, unob
 
 **Outcome:** Safe backups, integrity, single instance, recoverable failures.
 
-- [ ] Single-instance mutex (friendly “already running” dialog)
-- [ ] Optional DB at-rest protection (Windows DPAPI, current user)
-- [ ] Atomic backups + validated restore; label that JSON may contain private task text
-- [ ] Path allowlists / user-picked folders for export and backup
-- [ ] Stronger confirmations for wipe-all / bulk destructive ops (e.g. type-to-confirm)
-- [ ] DB integrity checks on startup; recovery from interrupted writes where practical
-- [ ] Safe migration path for existing user databases
-- [ ] If attachments are ever added: AppData, size limits, never execute
+- [x] Single-instance mutex (friendly “already running” dialog)
+- [x] Optional DB at-rest protection (Windows DPAPI, current user)
+- [x] Atomic backups + validated restore; label that JSON may contain private task text
+- [x] Path allowlists / user-picked folders for export and backup
+- [x] Stronger confirmations for wipe-all / bulk destructive ops (e.g. type-to-confirm)
+- [x] DB integrity checks on startup; recovery from interrupted writes where practical
+- [x] Safe migration path for existing user databases
+- [x] If attachments are ever added: AppData, size limits, never execute
 
 ---
 
@@ -243,16 +243,16 @@ Design north star (from review): *minimal, structured, responsive, tactile, unob
 
 **Outcome:** Worth daily use; installable build with identity and supportability.
 
-- [ ] Local quick-add syntax (e.g. `Workout tomorrow 7am #fitness !high`)
-- [ ] Task templates / routine packs
-- [ ] Optional “carry incomplete daily into today” policy (alongside week-scoped overdue)
-- [ ] Analytics depth: streak, busiest day, period compare — only if definitions stay honest
-- [ ] Print or PDF current week plan
-- [ ] Optional offline `.ics` **file** import (no live cloud sync)
-- [ ] App icon, assembly metadata, sensible startup
-- [ ] System tray option (quiet background + reminders) if it stays simple
-- [ ] Installer / packaged distribution (e.g. MSIX or simple setup)
-- [ ] Accessibility pass + light performance profiling on large task histories
+- [x] Local quick-add syntax (e.g. `Workout tomorrow 7am #fitness !high`)
+- [x] Task templates / routine packs
+- [x] Optional “carry incomplete daily into today” policy (alongside week-scoped overdue)
+- [x] Analytics depth: streak, busiest day, period compare — only if definitions stay honest
+- [x] Print or PDF current week plan
+- [x] Optional offline `.ics` **file** import (no live cloud sync)
+- [x] App icon, assembly metadata, sensible startup
+- [x] System tray option (quiet background + reminders) if it stays simple
+- [x] Installer / packaged distribution (e.g. MSIX or simple setup)
+- [x] Accessibility pass + light performance profiling on large task histories
 
 ---
 

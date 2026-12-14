@@ -1,6 +1,9 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Microsoft.Extensions.DependencyInjection;
 using TaskDash.Domain.Themes;
+using TaskDash.UI.Motion;
 
 namespace TaskDash.UI.Themes;
 
@@ -29,7 +32,7 @@ public static class ThemeManager
         var id = string.IsNullOrWhiteSpace(preferredThemeId) || ThemeRegistry.Get(preferredThemeId) is null
             ? DefaultThemeId
             : preferredThemeId!;
-        ApplyTheme(id);
+        ApplyTheme(id, animate: false);
     }
 
     /// <summary>Reload custom themes from disk and refresh the theme list consumers.</summary>
@@ -42,7 +45,7 @@ public static class ThemeManager
     {
         if (ThemeRegistry.Get(themeId) is null)
             throw new ArgumentException($"Unknown theme id: {themeId}", nameof(themeId));
-        ApplyTheme(themeId);
+        ApplyTheme(themeId, animate: true);
     }
 
     public static ThemeDefinition? GetDefinition(string themeId)
@@ -64,7 +67,7 @@ public static class ThemeManager
         OnAccentTextHex = t.OnAccentTextHex
     };
 
-    private static void ApplyTheme(string themeId)
+    private static void ApplyTheme(string themeId, bool animate = false)
     {
         var info = ThemeRegistry.Get(themeId)!;
         var def = ToDefinition(info);
@@ -72,7 +75,18 @@ public static class ThemeManager
         _current = palette;
         _currentId = themeId;
 
-        PushToApplicationResources(palette);
+        var shouldAnimate = animate;
+        if (shouldAnimate)
+        {
+            try
+            {
+                var motion = App.Services?.GetService<IMotionService>();
+                if (motion != null) shouldAnimate = motion.EffectiveEnabled;
+            }
+            catch { }
+        }
+
+        PushToApplicationResources(palette, shouldAnimate);
 
         // Isolate subscribers — one handler must not abort the theme switch
         var handlers = ThemeChanged;
@@ -110,35 +124,35 @@ public static class ThemeManager
             borderSubtle = Lerp(baseC, Colors.Black, 0.07);
             divider = Lerp(baseC, Colors.Black, 0.08);
 
-            textPrimary = Parse("#1A1A1E");
-            textSecondary = Parse("#4A4A52");
-            textMuted = Parse("#8A8A96");
-            textOnSidebar = textPrimary;
-            textOnSidebarMuted = textMuted;
-
-            navActive = ColorWithAlpha(secondary, 0.18);
-            navHover = ColorWithAlpha(secondary, 0.10);
-        }
-        else
-        {
-            background = baseC;
-            surface = Lighten(baseC, 0.07);
-            surfaceElevated = Lighten(baseC, 0.12);
-            surfaceSunken = Darken(baseC, 0.04);
-            sidebarBg = Darken(baseC, 0.08);
-
-            border = Lighten(baseC, 0.18);
-            borderSubtle = Lighten(baseC, 0.12);
-            divider = Lighten(baseC, 0.14);
-
-            textPrimary = Parse("#F4F4F5");
-            textSecondary = Parse("#C4C4CC");
-            textMuted = Parse("#8B8B96");
+            textPrimary = Parse("#16181D");
+            textSecondary = Parse("#464B55");
+            textMuted = Parse("#646975");
             textOnSidebar = textPrimary;
             textOnSidebarMuted = textMuted;
 
             navActive = ColorWithAlpha(secondary, 0.22);
-            navHover = ColorWithAlpha(secondary, 0.12);
+            navHover = ColorWithAlpha(secondary, 0.11);
+        }
+        else
+        {
+            background = baseC;
+            surface = Lighten(baseC, 0.065);
+            surfaceElevated = Lighten(baseC, 0.115);
+            surfaceSunken = Darken(baseC, 0.045);
+            sidebarBg = Darken(baseC, 0.075);
+
+            border = Lighten(baseC, 0.19);
+            borderSubtle = Lighten(baseC, 0.11);
+            divider = Lighten(baseC, 0.13);
+
+            textPrimary = Parse("#F4F4F6");
+            textSecondary = Lerp(Parse("#C8CAD2"), Lighten(baseC, 0.72), 0.20);
+            textMuted = Lerp(Parse("#9B9EA8"), Lighten(baseC, 0.60), 0.20);
+            textOnSidebar = textPrimary;
+            textOnSidebarMuted = textMuted;
+
+            navActive = ColorWithAlpha(secondary, 0.20);
+            navHover = ColorWithAlpha(secondary, 0.10);
         }
 
         // Prefer catalog-authored on-fill labels; fall back to WCAG contrast pick.
@@ -149,11 +163,12 @@ public static class ThemeManager
         {
             border = Parse("#FFFFFF");
             borderSubtle = Parse("#FFFFFF");
+            divider = Parse("#FFFFFF");
             textPrimary = Parse("#FFFFFF");
             textSecondary = Parse("#FFFFFF");
-            textMuted = Parse("#FFFFFF");
+            textMuted = Parse("#E5E5E5");
             textOnSidebar = Parse("#FFFFFF");
-            textOnSidebarMuted = Parse("#CCCCCC");
+            textOnSidebarMuted = Parse("#E5E5E5");
             surface = Parse("#000000");
             surfaceElevated = Parse("#0A0A0A");
             surfaceSunken = Parse("#000000");
@@ -165,6 +180,18 @@ public static class ThemeManager
         var warning = light ? Parse("#D97706") : Parse("#F59E0B");
         var danger  = light ? Parse("#DC2626") : Parse("#F43F5E");
         var info    = secondary;
+
+        var secondaryHover = highContrast
+            ? Parse("#D4D4D8")
+            : (light ? Darken(secondary, 0.10) : Lighten(secondary, 0.10));
+        var accentHover = highContrast
+            ? Parse("#E6E600")
+            : (light ? Darken(accent, 0.10) : Lighten(accent, 0.10));
+
+        // NavActiveForeground: readable on sidebarBg even when Secondary is pastel (e.g. Soft Dawn)
+        var navActiveForeground = ContrastRatio(secondary, sidebarBg) >= 4.2
+            ? secondary
+            : (light ? Darken(secondary, 0.45) : textPrimary);
 
         return new ThemePalette
         {
@@ -191,10 +218,11 @@ public static class ThemeManager
             TextOnSidebar = textOnSidebar,
             TextOnSidebarMuted = textOnSidebarMuted,
 
-            SecondaryHover = light ? Darken(secondary, 0.08) : Lighten(secondary, 0.10),
-            AccentHover = light ? Darken(accent, 0.08) : Lighten(accent, 0.10),
+            SecondaryHover = secondaryHover,
+            AccentHover = accentHover,
             NavActiveBackground = navActive,
             NavHoverBackground = navHover,
+            NavActiveForeground = navActiveForeground,
 
             Success = success,
             Warning = warning,
@@ -214,7 +242,7 @@ public static class ThemeManager
     private static readonly Dictionary<string, SolidColorBrush> LiveBrushes =
         new(StringComparer.Ordinal);
 
-    private static void PushToApplicationResources(ThemePalette p)
+    private static void PushToApplicationResources(ThemePalette p, bool animate = false)
     {
         var app = System.Windows.Application.Current;
         if (app is null) return;
@@ -222,12 +250,39 @@ public static class ThemeManager
         if (r is null) return;
 
         // Theme switches must run on the UI thread (Freezable + ResourceDictionary rules).
-        // CheckAccess is a method, not a property — cannot use property pattern matching.
         var dispatcher = app.Dispatcher;
         if (!dispatcher.CheckAccess())
         {
-            dispatcher.Invoke(() => PushToApplicationResources(p));
+            dispatcher.Invoke(() => PushToApplicationResources(p, animate));
             return;
+        }
+
+        void SetBrushColor(SolidColorBrush brush, Color target)
+        {
+            if (animate && brush.Color != target)
+            {
+                var anim = new ColorAnimation
+                {
+                    To = target,
+                    Duration = TimeSpan.FromMilliseconds(220),
+                    EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+                };
+                anim.Completed += (_, _) =>
+                {
+                    try
+                    {
+                        brush.Color = target;
+                        brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+                    }
+                    catch { }
+                };
+                brush.BeginAnimation(SolidColorBrush.ColorProperty, anim);
+            }
+            else
+            {
+                brush.BeginAnimation(SolidColorBrush.ColorProperty, null);
+                brush.Color = target;
+            }
         }
 
         void Set(string key, Color c)
@@ -240,7 +295,7 @@ public static class ThemeManager
                     LiveBrushes[key] = live;
                     if (!ReferenceEquals(r[key] as SolidColorBrush, live))
                         r[key] = live;
-                    live.Color = c;
+                    SetBrushColor(live, c);
                     return;
                 }
 
@@ -248,9 +303,9 @@ public static class ThemeManager
                 if (r.Contains(key) && r[key] is SolidColorBrush existing)
                 {
                     existing = EnsureMutable(existing);
-                    existing.Color = c;
                     LiveBrushes[key] = existing;
                     r[key] = existing;
+                    SetBrushColor(existing, c);
                     return;
                 }
 
@@ -305,6 +360,7 @@ public static class ThemeManager
         Set("Theme.AccentHover", p.AccentHover);
         Set("Theme.NavActiveBackground", p.NavActiveBackground);
         Set("Theme.NavHoverBackground", p.NavHoverBackground);
+        Set("Theme.NavActiveForeground", p.NavActiveForeground);
 
         Set("Theme.Success", p.Success);
         Set("Theme.Warning", p.Warning);

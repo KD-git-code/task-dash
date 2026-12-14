@@ -41,6 +41,7 @@ public class ReminderMonitor : IReminderMonitor
                             && i.ScheduledDate.Date >= today.AddDays(-1)
                             && i.ScheduledDate.Date <= today.AddDays(1)
                             && i.Status != CompletionStatus.Completed
+                            && i.Status != CompletionStatus.CompletedLate
                             && i.Status != CompletionStatus.Skipped)
                 .ToListAsync();
 

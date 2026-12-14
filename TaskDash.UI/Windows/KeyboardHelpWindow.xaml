@@ -5,20 +5,27 @@
         Width="420" Height="400"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource Theme.Background}"
-        Foreground="{DynamicResource Theme.TextPrimary}">
-    <ScrollViewer Padding="20">
-        <StackPanel>
-            <TextBlock Text="Keyboard map" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
-            <TextBlock TextWrapping="Wrap" LineHeight="22" FontSize="13">
-                <Run FontWeight="SemiBold">Ctrl+K</Run><Run> — Command palette</Run><LineBreak/>
-                <Run FontWeight="SemiBold">N</Run><Run> — New task (when not typing)</Run><LineBreak/>
-                <Run FontWeight="SemiBold">F</Run><Run> — Focus search on Tasks</Run><LineBreak/>
-                <Run FontWeight="SemiBold">1–6</Run><Run> — Today / Tasks / Planning / Calendar / Analytics / Settings</Run><LineBreak/>
-                <Run FontWeight="SemiBold">Esc</Run><Run> — Dismiss dialog / palette</Run><LineBreak/>
-                <Run FontWeight="SemiBold">Ctrl+Shift+T</Run><Run> — Restore TaskDash from tray (global)</Run><LineBreak/>
-            </TextBlock>
-            <TextBlock Margin="0,16,0,0" Style="{StaticResource Text.Meta}" TextWrapping="Wrap"
-                       Text="Shortcuts are ignored while focus is in a text field, except Esc and Ctrl+K."/>
-        </StackPanel>
-    </ScrollViewer>
+        Foreground="{DynamicResource Theme.TextPrimary}"
+        KeyDown="Window_KeyDown">
+    <Border BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1">
+        <ScrollViewer Padding="20">
+            <StackPanel>
+                <TextBlock Text="Keyboard map" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                <TextBlock TextWrapping="Wrap" LineHeight="22" FontSize="13">
+                    <Run FontWeight="SemiBold">Ctrl+K</Run><Run> — Command palette (views, themes, templates, app guide)</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">N / Ctrl+N</Run><Run> — New task dialog</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">F / Ctrl+F</Run><Run> — Focus search on Tasks</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">1–6</Run><Run> — Today / Tasks / Planning / Calendar / Analytics / Settings</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">↑ / ↓</Run><Run> — Navigate task rows on Today &amp; Tasks</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">Space</Run><Run> — Toggle complete on highlighted task</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">Enter</Run><Run> — Toggle Task Inspector for highlighted task</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">E</Run><Run> — Edit highlighted task</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">Esc</Run><Run> — Dismiss dialog, palette, or Task Inspector</Run><LineBreak/>
+                    <Run FontWeight="SemiBold">Ctrl+Shift+T</Run><Run> — Restore TaskDash from tray (global)</Run>
+                </TextBlock>
+                <TextBlock Margin="0,16,0,0" Style="{StaticResource Text.Meta}" TextWrapping="Wrap"
+                           Text="Shortcuts are ignored while focus is in a text field, except Esc and Ctrl+K."/>
+            </StackPanel>
+        </ScrollViewer>
+    </Border>
 </Window>

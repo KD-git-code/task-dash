@@ -29,8 +29,12 @@ public static class DensityManager
             Set(r, "Space.XXL", 24.0);
             Set(r, "Density.RowHeight", 32.0);
             Set(r, "Density.ControlHeight", 28.0);
-            Set(r, "Density.NavItemHeight", 36.0);
-            Set(r, "Density.ContentPadding", 12.0);
+            Set(r, "Density.NavItemHeight", 34.0);
+            Set(r, "Density.ContentPadding", 14.0);
+            r["Density.CardPadding"] = new Thickness(12);
+            r["Density.RowPadding"] = new Thickness(10, 6, 10, 6);
+            r["Density.RowMargin"] = new Thickness(0, 0, 0, 4);
+            r["Density.PageMargin"] = new Thickness(20, 14, 20, 14);
         }
         else
         {
@@ -42,8 +46,12 @@ public static class DensityManager
             Set(r, "Space.XXL", 32.0);
             Set(r, "Density.RowHeight", 40.0);
             Set(r, "Density.ControlHeight", 34.0);
-            Set(r, "Density.NavItemHeight", 42.0);
+            Set(r, "Density.NavItemHeight", 40.0);
             Set(r, "Density.ContentPadding", 20.0);
+            r["Density.CardPadding"] = new Thickness(16);
+            r["Density.RowPadding"] = new Thickness(12, 10, 12, 10);
+            r["Density.RowMargin"] = new Thickness(0, 0, 0, 6);
+            r["Density.PageMargin"] = new Thickness(28, 22, 28, 22);
         }
     }
 

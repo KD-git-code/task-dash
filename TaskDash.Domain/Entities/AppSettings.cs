@@ -54,4 +54,26 @@ public class AppSettings
 
     /// <summary>Global hotkey to restore from tray, e.g. "Ctrl+Shift+T". Empty = disabled.</summary>
     public string RestoreHotkey { get; set; } = "Ctrl+Shift+T";
+
+    // ---- M5 security, data & reliability ----
+
+    /// <summary>Optional user-chosen backup folder. Null/empty = default AppData\TaskDash\Backups.</summary>
+    public string? CustomBackupFolder { get; set; }
+
+    /// <summary>Whether taskdash.db is encrypted at rest with SQLCipher + DPAPI key.</summary>
+    public bool EncryptDatabaseAtRest { get; set; }
+
+    // ---- M6 product depth & distribution ----
+
+    /// <summary>When true, past open Daily instances in the current week are marked Skipped instead of piling in Overdue.</summary>
+    public bool CarryIncompleteDailyToToday { get; set; }
+
+    /// <summary>Launch TaskDash automatically on Windows login (minimized to tray).</summary>
+    public bool StartWithWindows { get; set; }
+
+    /// <summary>When true, clicking Close (X) hides TaskDash to the system tray instead of exiting.</summary>
+    public bool KeepRunningInTrayOnClose { get; set; } = true;
+
+    /// <summary>True once the user has completed or dismissed the first-run introduction wizard.</summary>
+    public bool HasCompletedOnboarding { get; set; }
 }

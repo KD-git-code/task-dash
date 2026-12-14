@@ -3,44 +3,55 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
         Title="New Task"
-        Height="560" Width="420"
-        MinHeight="420" MinWidth="380"
+        Height="600" Width="450"
+        MinHeight="440" MinWidth="400"
         WindowStartupLocation="CenterOwner"
         ResizeMode="CanResizeWithGrip"
         Background="{DynamicResource Theme.Background}"
         Foreground="{DynamicResource Theme.TextPrimary}">
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="36"
+        <shell:WindowChrome CaptionHeight="38"
                             ResizeBorderThickness="6"
                             GlassFrameThickness="0"
                             CornerRadius="0"
                             UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
+    <Border x:Name="RootFrame" BorderBrush="{DynamicResource Theme.Border}" BorderThickness="1">
     <DockPanel>
         <Border DockPanel.Dock="Top" Background="{DynamicResource Theme.SidebarBackground}"
-                BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="0,0,0,1" Height="36">
+                BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="0,0,0,1" Height="38">
             <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
-                    <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource Theme.Accent}" Margin="0,0,8,0"/>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
+                    <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource Theme.Accent}" Margin="0,0,8,0"/>
                     <TextBlock x:Name="ChromeTitle" Text="New Task" FontWeight="SemiBold" FontSize="13"
                                Foreground="{DynamicResource Theme.TextPrimary}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <Button Content="&#x2715;" HorizontalAlignment="Right" Style="{StaticResource CaptionButtonClose}"
-                        Click="Cancel_Click" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+                        Click="Cancel_Click" AutomationProperties.Name="Close"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
             </Grid>
         </Border>
     <DockPanel Margin="20,16">
-        <!-- Footer actions -->
-        <Border DockPanel.Dock="Bottom" Padding="0,14,0,0"
-                BorderBrush="{DynamicResource Theme.BorderSubtle}"
-                BorderThickness="0,1,0,0">
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-                <Button Content="Cancel" Style="{StaticResource BtnGhost}"
-                        Width="96" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True"/>
-                <Button x:Name="SaveButton" Content="Add task" Style="{StaticResource BtnPrimary}"
-                        Width="110" Click="Create_Click" IsDefault="True"/>
-            </StackPanel>
-        </Border>
+        <!-- Footer actions + inline validation -->
+        <StackPanel DockPanel.Dock="Bottom">
+            <Border x:Name="ValidationBanner" Visibility="Collapsed"
+                    Background="{DynamicResource Theme.SurfaceElevated}"
+                    BorderBrush="{DynamicResource Theme.Danger}" BorderThickness="1"
+                    CornerRadius="8" Padding="10,8" Margin="0,8,0,8">
+                <TextBlock x:Name="ValidationText" TextWrapping="Wrap" FontSize="12"
+                           Foreground="{DynamicResource Theme.Danger}"/>
+            </Border>
+            <Border Padding="0,12,0,0"
+                    BorderBrush="{DynamicResource Theme.BorderSubtle}"
+                    BorderThickness="0,1,0,0">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="Cancel" Style="{StaticResource BtnGhost}"
+                            Width="96" Margin="0,0,10,0" Click="Cancel_Click" IsCancel="True"/>
+                    <Button x:Name="SaveButton" Content="Add task" Style="{StaticResource BtnPrimary}"
+                            Width="112" Click="Create_Click" IsDefault="True"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <ScrollViewer VerticalScrollBarVisibility="Auto" CanContentScroll="False"
                       Padding="0,0,4,0">
@@ -84,23 +95,24 @@
                         Visibility="Collapsed" Margin="0,0,0,14">
                     <StackPanel>
                         <TextBlock Text="Recurrence pattern" FontWeight="SemiBold" Margin="0,0,0,10"/>
-                        <ComboBox x:Name="RecurrenceKindBox" Margin="0,0,0,10"
+                        <ComboBox x:Name="RecurrenceKindBox" Margin="0,0,0,10" SelectedIndex="0"
                                   SelectionChanged="RecurrenceKindBox_SelectionChanged">
                             <ComboBoxItem Content="Selected weekdays"/>
                             <ComboBoxItem Content="Every N days"/>
                             <ComboBoxItem Content="Every N weeks"/>
                             <ComboBoxItem Content="Monthly (day of month)"/>
+                            <ComboBoxItem Content="Monthly (last weekday)"/>
                         </ComboBox>
 
-                        <StackPanel x:Name="WeekdayPanel" Orientation="Horizontal" Margin="0,0,0,8">
-                            <CheckBox x:Name="Mon" Content="Mon" Margin="0,0,10,0" IsChecked="True"/>
-                            <CheckBox x:Name="Tue" Content="Tue" Margin="0,0,10,0"/>
-                            <CheckBox x:Name="Wed" Content="Wed" Margin="0,0,10,0" IsChecked="True"/>
-                            <CheckBox x:Name="Thu" Content="Thu" Margin="0,0,10,0"/>
-                            <CheckBox x:Name="Fri" Content="Fri" Margin="0,0,10,0" IsChecked="True"/>
-                            <CheckBox x:Name="Sat" Content="Sat" Margin="0,0,10,0"/>
-                            <CheckBox x:Name="Sun" Content="Sun"/>
-                        </StackPanel>
+                        <WrapPanel x:Name="WeekdayPanel" Margin="0,0,0,8">
+                            <CheckBox x:Name="Mon" Content="Mon" Margin="0,2,12,2" IsChecked="True"/>
+                            <CheckBox x:Name="Tue" Content="Tue" Margin="0,2,12,2"/>
+                            <CheckBox x:Name="Wed" Content="Wed" Margin="0,2,12,2" IsChecked="True"/>
+                            <CheckBox x:Name="Thu" Content="Thu" Margin="0,2,12,2"/>
+                            <CheckBox x:Name="Fri" Content="Fri" Margin="0,2,12,2" IsChecked="True"/>
+                            <CheckBox x:Name="Sat" Content="Sat" Margin="0,2,12,2"/>
+                            <CheckBox x:Name="Sun" Content="Sun" Margin="0,2,0,2"/>
+                        </WrapPanel>
 
                         <StackPanel x:Name="IntervalPanel" Orientation="Horizontal" Margin="0,0,0,8" Visibility="Collapsed">
                             <TextBlock Text="Every" VerticalAlignment="Center" Margin="0,0,8,0"
@@ -146,10 +158,14 @@
                         <ColumnDefinition Width="72"/>
                         <ColumnDefinition Width="6"/>
                         <ColumnDefinition Width="72"/>
+                        <ColumnDefinition Width="6"/>
+                        <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <DatePicker x:Name="DeadlinePicker" Grid.Column="0"/>
+                    <DatePicker x:Name="DeadlinePicker" Grid.Column="0" SelectedDateChanged="DeadlinePicker_SelectedDateChanged"/>
                     <ComboBox x:Name="HourBox" Grid.Column="2"/>
                     <ComboBox x:Name="MinuteBox" Grid.Column="4"/>
+                    <Button Grid.Column="6" Content="&#x2715;" Style="{StaticResource BtnGhost}" Padding="8,4"
+                            ToolTip="Clear deadline" AutomationProperties.Name="Clear deadline" Click="ClearDeadline_Click"/>
                 </Grid>
                 <TextBlock Text="Leave date empty for no deadline"
                            FontSize="11" Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,14"/>
@@ -200,4 +216,5 @@
         </ScrollViewer>
     </DockPanel>
     </DockPanel>
+    </Border>
 </Window>

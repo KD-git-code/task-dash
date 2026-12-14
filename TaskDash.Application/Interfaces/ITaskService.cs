@@ -20,6 +20,8 @@ public interface ITaskService
     Task DeleteTaskAsync(Guid id);
     Task ArchiveTaskAsync(Guid id);
     Task RestoreTaskAsync(Guid id);
+    Task<int> PurgeArchivedTasksAsync();
+    Task WipeAllTaskDataAsync();
 
     Task<IEnumerable<TaskInstance>> GetInstancesForDateAsync(DateTime date);
     Task<IEnumerable<TaskInstance>> GetOverdueInstancesAsync();
@@ -70,6 +72,9 @@ public interface ITaskService
     // ---- Advanced filtering ----
 
     Task<IEnumerable<TaskItem>> FilterTasksAsync(TaskFilter filter);
+
+    Task RescheduleTaskAsync(Guid taskId, Guid? instanceId, DateTime newDate);
+    Task UpdateTaskNotesAsync(Guid taskId, string? notes);
 }
 
 /// <summary>

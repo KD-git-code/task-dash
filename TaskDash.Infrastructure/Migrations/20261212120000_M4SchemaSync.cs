@@ -135,6 +135,14 @@ public partial class M4SchemaSync : Migration
                 "ToastPosition", "LastView", "WindowWidth", "WindowHeight", "WindowLeft", "WindowTop",
                 "WindowMaximized", "TasksFilterJson", "RestoreHotkey"
             },
+            columnTypes: new[]
+            {
+                "TEXT", "INTEGER", "INTEGER", "INTEGER", "INTEGER",
+                "INTEGER", "INTEGER", "TEXT", "TEXT", "INTEGER",
+                "TEXT", "INTEGER", "INTEGER", "INTEGER", "INTEGER",
+                "TEXT", "TEXT", "REAL", "REAL", "REAL", "REAL",
+                "INTEGER", "TEXT", "TEXT"
+            },
             values: new object[]
             {
                 new Guid("00000000-0000-0000-0000-000000000001"),

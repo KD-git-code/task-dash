@@ -24,6 +24,7 @@ public class AnalyticsService : IAnalyticsService
         var today = DateTime.Today;
 
         var instances = await db.TaskInstances
+            .AsNoTracking()
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
@@ -57,6 +58,7 @@ public class AnalyticsService : IAnalyticsService
         var end = to.Date;
 
         var instances = await db.TaskInstances
+            .AsNoTracking()
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
@@ -91,6 +93,7 @@ public class AnalyticsService : IAnalyticsService
         var end = to.Date;
 
         var instances = await db.TaskInstances
+            .AsNoTracking()
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.ScheduledDate.Date >= start
@@ -118,6 +121,7 @@ public class AnalyticsService : IAnalyticsService
         var start = from.Date;
         var end = to.Date;
         var instances = await db.TaskInstances
+            .AsNoTracking()
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
@@ -154,6 +158,7 @@ public class AnalyticsService : IAnalyticsService
         var start = from.Date;
         var end = to.Date;
         var instances = await db.TaskInstances
+            .AsNoTracking()
             .Include(i => i.Task)
             .Where(i => i.ScheduledDate.Date >= start
                         && i.ScheduledDate.Date <= end
@@ -190,5 +195,164 @@ public class AnalyticsService : IAnalyticsService
             });
         }
         return result;
+    }
+
+    public async Task<AnalyticsInsights> GetInsightsAsync(int periodDays = 30)
+    {
+        periodDays = Math.Clamp(periodDays, 7, 365);
+        await using var db = CreateDb();
+        var today = DateTime.Today;
+        var currStart = today.AddDays(-(periodDays - 1));
+        var prevEnd = currStart.AddDays(-1);
+        var prevStart = prevEnd.AddDays(-(periodDays - 1));
+
+        // 1. Streak across all non-archived completed instances
+        var completedDays = await db.TaskInstances
+            .AsNoTracking()
+            .Include(i => i.Task)
+            .Where(i => !i.Task.IsArchived
+                        && (i.Status == CompletionStatus.Completed || i.Status == CompletionStatus.CompletedLate))
+            .Select(i => i.ScheduledDate.Date)
+            .Distinct()
+            .OrderBy(d => d)
+            .ToListAsync();
+
+        var daySet = completedDays.ToHashSet();
+        int currentStreak = 0;
+        var cursor = daySet.Contains(today) ? today : today.AddDays(-1);
+        while (daySet.Contains(cursor))
+        {
+            currentStreak++;
+            cursor = cursor.AddDays(-1);
+        }
+
+        int bestStreak = 0;
+        int run = 0;
+        DateTime? prev = null;
+        foreach (var d in completedDays)
+        {
+            if (prev.HasValue && (d - prev.Value).Days == 1)
+                run++;
+            else
+                run = 1;
+            if (run > bestStreak) bestStreak = run;
+            prev = d;
+        }
+
+        // 2. Period comparison
+        var currSummary = await GetSummaryAsync(currStart, today);
+        var prevSummary = await GetSummaryAsync(prevStart, prevEnd);
+        double? deltaPct = prevSummary.TasksCompleted > 0
+            ? (currSummary.TasksCompleted - prevSummary.TasksCompleted) * 100.0 / prevSummary.TasksCompleted
+            : null;
+
+        // 3. Busiest weekday
+        var weekdays = await GetWeekdayProductivityAsync(currStart, today);
+        var busiest = weekdays.OrderByDescending(w => w.AverageCompleted).FirstOrDefault();
+
+        return new AnalyticsInsights
+        {
+            CurrentStreakDays = currentStreak,
+            BestStreakDays = bestStreak,
+            BusiestWeekdayName = busiest is { AverageCompleted: > 0 } ? busiest.WeekdayName : "—",
+            BusiestWeekdayAverage = busiest?.AverageCompleted ?? 0,
+            CurrentPeriodCompleted = currSummary.TasksCompleted,
+            PreviousPeriodCompleted = prevSummary.TasksCompleted,
+            PeriodCompletedDeltaPercent = deltaPct,
+            CurrentPeriodRate = currSummary.CompletionRate,
+            PreviousPeriodRate = prevSummary.CompletionRate
+        };
+    }
+
+    public async Task<IReadOnlyList<RecurringStreakItem>> GetRecurringStreaksAsync()
+    {
+        await using var db = CreateDb();
+        var today = DateTime.Today;
+        var thirtyDaysAgo = today.AddDays(-29);
+
+        var tasks = await db.Tasks
+            .AsNoTracking()
+            .Include(t => t.Category)
+            .Include(t => t.Instances)
+            .Where(t => !t.IsArchived && (t.Type == TaskType.Daily || t.Type == TaskType.CustomRecurring))
+            .ToListAsync();
+
+        var result = new List<RecurringStreakItem>();
+
+        foreach (var task in tasks)
+        {
+            // Sort instances by ScheduledDate.Date up to today
+            var validInstances = task.Instances
+                .Where(i => i.ScheduledDate.Date <= today)
+                .OrderBy(i => i.ScheduledDate.Date)
+                .ToList();
+
+            // 30 days counts
+            var last30 = validInstances.Where(i => i.ScheduledDate.Date >= thirtyDaysAgo && i.ScheduledDate.Date <= today).ToList();
+            var scheduledLast30 = last30.Count;
+            var completedLast30 = last30.Count(i => i.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate);
+
+            // Calculate BestStreak: longest consecutive run of Completed/CompletedLate across scheduled instances
+            int bestStreak = 0;
+            int currentRun = 0;
+            foreach (var inst in validInstances)
+            {
+                if (inst.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate)
+                {
+                    currentRun++;
+                    if (currentRun > bestStreak) bestStreak = currentRun;
+                }
+                else
+                {
+                    currentRun = 0;
+                }
+            }
+
+            // Calculate CurrentStreak:
+            // starting from the most recent instance on or before today (skipping today if today is still Pending so today doesn't break yesterday's streak),
+            // count consecutive scheduled instances with status Completed or CompletedLate.
+            int currentStreak = 0;
+            var instancesUpToToday = validInstances.Where(i => i.ScheduledDate.Date <= today).ToList();
+            if (instancesUpToToday.Count > 0)
+            {
+                var mostRecent = instancesUpToToday.Last();
+                int startIndex = instancesUpToToday.Count - 1;
+
+                if (mostRecent.ScheduledDate.Date == today && mostRecent.Status == CompletionStatus.Pending)
+                {
+                    startIndex--;
+                }
+
+                for (int i = startIndex; i >= 0; i--)
+                {
+                    var inst = instancesUpToToday[i];
+                    if (inst.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate)
+                    {
+                        currentStreak++;
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+            }
+
+            result.Add(new RecurringStreakItem
+            {
+                TaskId = task.Id,
+                Title = task.Title ?? "",
+                CategoryName = task.Category?.Name ?? "General",
+                CurrentStreak = currentStreak,
+                BestStreak = bestStreak,
+                CompletedLast30Days = completedLast30,
+                ScheduledLast30Days = scheduledLast30
+            });
+        }
+
+        return result
+            .OrderByDescending(r => r.CurrentStreak)
+            .ThenByDescending(r => r.BestStreak)
+            .ThenBy(r => r.Title)
+            .ToList();
     }
 }

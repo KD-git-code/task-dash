@@ -12,18 +12,19 @@ namespace TaskDash.UI.Motion;
 public sealed class MotionService : IMotionService
 {
     public bool Enabled { get; set; } = true;
+    public bool EffectiveEnabled => Enabled && SystemParameters.ClientAreaAnimation;
 
     public Task FadeAsync(UIElement element, double from, double to, int ms = 150)
     {
         if (element == null) return Task.CompletedTask;
-        if (!Enabled) { element.Opacity = to; return Task.CompletedTask; }
+        if (!EffectiveEnabled) { element.Opacity = to; return Task.CompletedTask; }
         return AnimateDouble(element, UIElement.OpacityProperty, from, to, ms);
     }
 
     public Task TranslateAsync(UIElement element, double fromX, double toX, double fromY, double toY, int ms = 150)
     {
         EnsureTranslate(element, out var tt);
-        if (!Enabled)
+        if (!EffectiveEnabled)
         {
             tt.X = toX; tt.Y = toY;
             return Task.CompletedTask;
@@ -36,7 +37,7 @@ public sealed class MotionService : IMotionService
     public async Task FadeAndTranslateAsync(UIElement element, double fromOpacity, double toOpacity, double fromY, double toY, int ms = 160)
     {
         EnsureTranslate(element, out var tt);
-        if (!Enabled)
+        if (!EffectiveEnabled)
         {
             element.Opacity = toOpacity;
             tt.Y = toY;
@@ -66,7 +67,7 @@ public sealed class MotionService : IMotionService
             fe.RenderTransform = group;
             fe.RenderTransformOrigin = new System.Windows.Point(0.5, 0.5);
         }
-        if (!Enabled) { scale.ScaleX = to; scale.ScaleY = to; return Task.CompletedTask; }
+        if (!EffectiveEnabled) { scale.ScaleX = to; scale.ScaleY = to; return Task.CompletedTask; }
         return Task.WhenAll(
             AnimateDouble(scale, ScaleTransform.ScaleXProperty, from, to, ms),
             AnimateDouble(scale, ScaleTransform.ScaleYProperty, from, to, ms));
@@ -74,38 +75,11 @@ public sealed class MotionService : IMotionService
 
     public Task WaveFlashAsync(FrameworkElement element, Color flashColor, int ms = 420)
     {
-        if (element == null) return Task.CompletedTask;
-        if (!Enabled) return Task.CompletedTask;
+        if (element == null || !EffectiveEnabled) return Task.CompletedTask;
 
         var tcs = new TaskCompletionSource();
-        var border = new System.Windows.Controls.Border
+        if (element is System.Windows.Controls.Border targetBorder)
         {
-            IsHitTestVisible = false,
-            BorderThickness = new Thickness(2),
-            CornerRadius = new CornerRadius(8),
-            BorderBrush = new LinearGradientBrush(
-                flashColor,
-                Color.FromArgb(0, flashColor.R, flashColor.G, flashColor.B),
-                0)
-        };
-
-        // Overlay on parent if possible
-        if (element.Parent is System.Windows.Controls.Panel panel)
-        {
-            var index = panel.Children.IndexOf(element);
-            System.Windows.Controls.Grid.SetRow(border, System.Windows.Controls.Grid.GetRow(element));
-            System.Windows.Controls.Grid.SetColumn(border, System.Windows.Controls.Grid.GetColumn(element));
-            panel.Children.Insert(Math.Min(index + 1, panel.Children.Count), border);
-            border.Width = element.ActualWidth;
-            border.Height = element.ActualHeight;
-            border.HorizontalAlignment = element.HorizontalAlignment;
-            border.VerticalAlignment = element.VerticalAlignment;
-            border.Margin = element.Margin;
-        }
-        else
-        {
-            // Stroke the element border brush briefly
-            var original = element.GetValue(System.Windows.Controls.Control.BorderBrushProperty);
             var anim = new ColorAnimation
             {
                 From = flashColor,
@@ -114,27 +88,37 @@ public sealed class MotionService : IMotionService
                 EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
             };
             var brush = new SolidColorBrush(flashColor);
-            element.SetValue(System.Windows.Controls.Control.BorderBrushProperty, brush);
+            targetBorder.BorderBrush = brush;
             anim.Completed += (_, _) =>
             {
-                try { element.SetValue(System.Windows.Controls.Control.BorderBrushProperty, original); } catch { }
+                try { targetBorder.ClearValue(System.Windows.Controls.Border.BorderBrushProperty); } catch { }
                 tcs.TrySetResult();
             };
             brush.BeginAnimation(SolidColorBrush.ColorProperty, anim);
             return tcs.Task;
         }
 
-        var opacityAnim = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(ms))
+        if (element is System.Windows.Controls.Control targetControl)
         {
-            EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
-        };
-        opacityAnim.Completed += (_, _) =>
-        {
-            try { if (element.Parent is System.Windows.Controls.Panel p) p.Children.Remove(border); } catch { }
-            tcs.TrySetResult();
-        };
-        border.BeginAnimation(UIElement.OpacityProperty, opacityAnim);
-        return tcs.Task;
+            var anim = new ColorAnimation
+            {
+                From = flashColor,
+                To = Color.FromArgb(0, flashColor.R, flashColor.G, flashColor.B),
+                Duration = TimeSpan.FromMilliseconds(ms),
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut }
+            };
+            var brush = new SolidColorBrush(flashColor);
+            targetControl.BorderBrush = brush;
+            anim.Completed += (_, _) =>
+            {
+                try { targetControl.ClearValue(System.Windows.Controls.Control.BorderBrushProperty); } catch { }
+                tcs.TrySetResult();
+            };
+            brush.BeginAnimation(SolidColorBrush.ColorProperty, anim);
+            return tcs.Task;
+        }
+
+        return Task.CompletedTask;
     }
 
     private static void EnsureTranslate(UIElement element, out TranslateTransform tt)

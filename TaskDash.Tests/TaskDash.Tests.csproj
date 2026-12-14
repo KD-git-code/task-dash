@@ -19,13 +19,14 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.8" />
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.8" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite.Core" Version="8.0.8" />
+    <PackageReference Include="Microsoft.Data.Sqlite.Core" Version="8.0.8" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="8.0.8" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\TaskDash.Application\TaskDash.Application.csproj" />
+    <ProjectReference Include="..\TaskDash.Core\TaskDash.Core.csproj" />
     <ProjectReference Include="..\TaskDash.Domain\TaskDash.Domain.csproj" />
     <ProjectReference Include="..\TaskDash.Infrastructure\TaskDash.Infrastructure.csproj" />
   </ItemGroup>

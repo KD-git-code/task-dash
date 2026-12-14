@@ -26,6 +26,7 @@ public class TaskDashDbContext : DbContext
             e.HasKey(x => x.Id);
             e.Property(x => x.Title).IsRequired().HasMaxLength(500);
             e.Property(x => x.EstimatedMinutes);
+            e.HasIndex(x => new { x.IsArchived, x.CreatedAt });
             e.HasOne(x => x.Category).WithMany(c => c.Tasks).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Recurrence).WithOne(r => r.Task).HasForeignKey<RecurrenceRule>(r => r.TaskId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -35,6 +36,7 @@ public class TaskDashDbContext : DbContext
             e.HasKey(x => x.Id);
             e.HasOne(x => x.Task).WithMany(t => t.Instances).HasForeignKey(x => x.TaskId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.TaskId, x.ScheduledDate }).IsUnique();
+            e.HasIndex(x => new { x.ScheduledDate, x.Status });
         });
 
         modelBuilder.Entity<Category>(e =>
@@ -112,7 +114,13 @@ public class TaskDashDbContext : DbContext
             WindowLeft = 0,
             WindowTop = 0,
             WindowMaximized = false,
-            RestoreHotkey = "Ctrl+Shift+T"
+            RestoreHotkey = "Ctrl+Shift+T",
+            CustomBackupFolder = null,
+            EncryptDatabaseAtRest = false,
+            CarryIncompleteDailyToToday = false,
+            StartWithWindows = false,
+            KeepRunningInTrayOnClose = true,
+            HasCompletedOnboarding = false
         });
 
         // Seed default categories

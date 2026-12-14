@@ -26,6 +26,8 @@ public class TaskWriteRequest
     public int RecurrenceInterval { get; set; } = 1;
     public string? DaysOfWeek { get; set; }
     public int? DayOfMonth { get; set; }
+    public MonthlyRecurrenceMode MonthlyMode { get; set; } = MonthlyRecurrenceMode.DayOfMonth;
+    public int? Weekday { get; set; }
     public DateTime? RecurrenceEndDate { get; set; }
     public int? MaxOccurrences { get; set; }
 

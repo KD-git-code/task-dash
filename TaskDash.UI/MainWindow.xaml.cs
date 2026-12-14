@@ -1,4 +1,3 @@
-using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
@@ -10,26 +9,31 @@ using TaskDash.Application.Interfaces;
 using TaskDash.UI.Commands;
 using TaskDash.UI.Motion;
 using TaskDash.UI.Navigation;
+using TaskDash.UI.Services;
 using TaskDash.UI.Themes;
 using TaskDash.UI.Toasts;
 using TaskDash.UI.Views;
 using TaskDash.UI.Windows;
-using Forms = System.Windows.Forms;
 
 namespace TaskDash.UI;
 
 public partial class MainWindow : Window
 {
-    private Forms.NotifyIcon? _trayIcon;
+    private TrayIconService? _trayIcon;
     private bool _reallyExit;
     private IMotionService? _motion;
     private IToastService? _toasts;
     private CommandPaletteService? _palette;
     private ISettingsService? _settings;
     private INavigationService? _nav;
+    private FocusTimerService? _focusTimer;
     private string _currentView = "Today";
     private bool _startupToastShown;
     private int _pageTransitionMs = 160;
+    private bool _useMicaBackdrop = true;
+    private bool _keepRunningInTrayOnClose = true;
+    private int _navVersion;
+    private bool _sidebarCollapsed;
 
     // Global hotkey
     private const int HOTKEY_ID = 0x5464; // T D
@@ -46,7 +50,6 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        InitTray();
         try
         {
             _motion = App.Services.GetService<IMotionService>();
@@ -54,14 +57,20 @@ public partial class MainWindow : Window
             _palette = App.Services.GetService<CommandPaletteService>();
             _settings = App.Services.GetService<ISettingsService>();
             _nav = App.Services.GetService<INavigationService>();
+            _focusTimer = App.Services.GetService<FocusTimerService>();
         }
         catch { }
 
         if (_toasts != null && _motion != null)
             ToastHostControl.Attach(_toasts, _motion, "bottom-right");
 
+        if (_focusTimer != null)
+            _focusTimer.StateChanged += OnFocusTimerStateChanged;
+
+        InspectorDrawer.CloseRequested += CloseInspector;
+        AppEvents.DataChanged += OnGlobalDataChanged;
+
         RegisterCommands();
-        NavigateToToday();
     }
 
     private void RegisterCommands()
@@ -103,8 +112,25 @@ public partial class MainWindow : Window
             Execute = () =>
             {
                 var win = new AddTaskWindow { Owner = this };
-                if (win.ShowDialog() == true)
-                    AppEvents.RaiseDataChanged();
+                win.ShowDialog();
+                return Task.CompletedTask;
+            }
+        });
+        _palette.Register(new AppCommand
+        {
+            Id = "task.templates", Title = "Routine packs & templates", Keywords = new[] { "template", "routine", "pack" },
+            Execute = () =>
+            {
+                new TemplatePickerWindow { Owner = this }.ShowDialog();
+                return Task.CompletedTask;
+            }
+        });
+        _palette.Register(new AppCommand
+        {
+            Id = "help.guide", Title = "Open App Guide", Keywords = new[] { "guide", "onboarding", "tour", "wizard" },
+            Execute = () =>
+            {
+                new OnboardingWindow(isReplay: true) { Owner = this }.ShowDialog();
                 return Task.CompletedTask;
             }
         });
@@ -143,33 +169,273 @@ public partial class MainWindow : Window
 
     private void InitTray()
     {
-        _trayIcon = new Forms.NotifyIcon
-        {
-            Text = "TaskDash",
-            Visible = true,
-            Icon = SystemIcons.Application
-        };
-        var menu = new Forms.ContextMenuStrip();
-        menu.Items.Add("Open Dashboard", null, (_, _) => ShowFromTray());
-        menu.Items.Add("Add Task", null, (_, _) =>
+        if (_trayIcon != null) return;
+        _trayIcon = new TrayIconService();
+        _trayIcon.OpenRequested += ShowFromTray;
+        _trayIcon.AddTaskRequested += () =>
         {
             ShowFromTray();
-            if (new AddTaskWindow { Owner = this }.ShowDialog() == true)
-                AppEvents.RaiseDataChanged();
-        });
-        menu.Items.Add("Today's Tasks", null, (_, _) =>
+            new AddTaskWindow { Owner = this }.ShowDialog();
+        };
+        _trayIcon.TodayRequested += () =>
         {
             ShowFromTray();
             Navigate("Today");
-        });
-        menu.Items.Add(new Forms.ToolStripSeparator());
-        menu.Items.Add("Exit", null, (_, _) =>
+        };
+        _trayIcon.ExitRequested += () =>
         {
             _reallyExit = true;
             Close();
+        };
+        _trayIcon.Attach(this, "TaskDash");
+    }
+
+    private bool _inspectorOpen;
+    private Guid _inspectedTaskId;
+    private Guid _inspectedInstanceId;
+
+    public async void OpenInspector(Guid taskId, Guid instanceId)
+    {
+        // Clicking or pressing Enter on the already-inspected task toggles the drawer closed
+        if (_inspectorOpen && _inspectedTaskId == taskId
+            && (_inspectedInstanceId == instanceId || instanceId == Guid.Empty))
+        {
+            CloseInspector();
+            return;
+        }
+
+        var wasOpen = _inspectorOpen;
+        _inspectorOpen = true;
+        _inspectedTaskId = taskId;
+        _inspectedInstanceId = instanceId;
+        InspectorDrawer.Visibility = Visibility.Visible;
+        await InspectorDrawer.LoadAsync(taskId, instanceId);
+
+        if (!wasOpen)
+        {
+            if (_motion is { EffectiveEnabled: true })
+            {
+                var anim = new System.Windows.Media.Animation.DoubleAnimation
+                {
+                    From = InspectorDrawer.ActualWidth,
+                    To = 356,
+                    Duration = TimeSpan.FromMilliseconds(220),
+                    EasingFunction = new System.Windows.Media.Animation.CubicEase
+                    {
+                        EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
+                    }
+                };
+                InspectorDrawer.BeginAnimation(FrameworkElement.WidthProperty, anim);
+                await _motion.FadeAsync(InspectorDrawer, 0.2, 1, 180);
+            }
+            else
+            {
+                InspectorDrawer.BeginAnimation(FrameworkElement.WidthProperty, null);
+                InspectorDrawer.Width = 356;
+                InspectorDrawer.Opacity = 1;
+            }
+        }
+    }
+
+    public async void CloseInspector()
+    {
+        if (!_inspectorOpen) return;
+        _inspectorOpen = false;
+        _inspectedTaskId = Guid.Empty;
+        _inspectedInstanceId = Guid.Empty;
+
+        if (_motion is { EffectiveEnabled: true })
+        {
+            var tcs = new TaskCompletionSource();
+            var anim = new System.Windows.Media.Animation.DoubleAnimation
+            {
+                From = InspectorDrawer.ActualWidth,
+                To = 0,
+                Duration = TimeSpan.FromMilliseconds(190),
+                EasingFunction = new System.Windows.Media.Animation.CubicEase
+                {
+                    EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut
+                }
+            };
+            anim.Completed += (_, _) => tcs.TrySetResult();
+            InspectorDrawer.BeginAnimation(FrameworkElement.WidthProperty, anim);
+            _ = _motion.FadeAsync(InspectorDrawer, 1, 0, 150);
+            await tcs.Task;
+            if (!_inspectorOpen)
+            {
+                InspectorDrawer.Visibility = Visibility.Collapsed;
+                InspectorDrawer.BeginAnimation(FrameworkElement.WidthProperty, null);
+                InspectorDrawer.Width = 0;
+            }
+        }
+        else
+        {
+            InspectorDrawer.BeginAnimation(FrameworkElement.WidthProperty, null);
+            InspectorDrawer.Width = 0;
+            InspectorDrawer.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private bool _focusVeilVisible;
+    private bool _focusVeilInspectorMode;
+
+    private void OnFocusTimerStateChanged()
+    {
+        Dispatcher.Invoke(() =>
+        {
+            if (_focusTimer is not { IsActive: true })
+            {
+                FocusPill.Visibility = Visibility.Collapsed;
+                if (_focusVeilVisible)
+                {
+                    _focusVeilVisible = false;
+                    _ = HideFocusVeilsAsync();
+                }
+                return;
+            }
+
+            // Timer moves out of topbar into either CenteredFocusCard or InspectorFocusPanel
+            FocusPill.Visibility = Visibility.Collapsed;
+
+            var rem = _focusTimer.Remaining;
+            var timeStr = $"{(int)rem.TotalMinutes:00}:{rem.Seconds:00}";
+            var fromInspector = _focusTimer.StartedFromInspector;
+
+            if (!fromInspector)
+            {
+                CenteredFocusTimeText.Text = timeStr;
+                CenteredFocusTitleText.Text = _focusTimer.TaskTitle;
+                CenteredFocusProgress.Value = _focusTimer.ProgressFraction;
+                CenteredFocusPauseBtn.Content = _focusTimer.IsPaused ? "▶ Resume" : "⏸ Pause";
+                CenteredFocusSubText.Text = _focusTimer.IsPaused
+                    ? "Timer paused — resume when ready."
+                    : "Stay with this one task — distraction-free.";
+            }
+
+            if (!_focusVeilVisible || _focusVeilInspectorMode != fromInspector)
+            {
+                _focusVeilVisible = true;
+                _focusVeilInspectorMode = fromInspector;
+                _ = ShowFocusVeilsAsync(fromInspector);
+            }
         });
-        _trayIcon.ContextMenuStrip = menu;
-        _trayIcon.DoubleClick += (_, _) => ShowFromTray();
+    }
+
+    private async Task ShowFocusVeilsAsync(bool inspectorMode)
+    {
+        TitleBarFocusVeil.Visibility = Visibility.Visible;
+        if (inspectorMode)
+        {
+            FullFocusOverlay.Visibility = Visibility.Collapsed;
+            FullFocusOverlay.Opacity = 0;
+            SidebarFocusVeil.Visibility = Visibility.Visible;
+            ContentFocusVeil.Visibility = Visibility.Visible;
+
+            if (_motion is { EffectiveEnabled: true })
+            {
+                await Task.WhenAll(
+                    _motion.FadeAsync(TitleBarFocusVeil, 0, 1, 200),
+                    _motion.FadeAsync(SidebarFocusVeil, 0, 1, 200),
+                    _motion.FadeAsync(ContentFocusVeil, 0, 1, 200));
+            }
+            else
+            {
+                TitleBarFocusVeil.Opacity = 1;
+                SidebarFocusVeil.Opacity = 1;
+                ContentFocusVeil.Opacity = 1;
+            }
+        }
+        else
+        {
+            SidebarFocusVeil.Visibility = Visibility.Collapsed;
+            SidebarFocusVeil.Opacity = 0;
+            ContentFocusVeil.Visibility = Visibility.Collapsed;
+            ContentFocusVeil.Opacity = 0;
+            FullFocusOverlay.Visibility = Visibility.Visible;
+
+            if (_motion is { EffectiveEnabled: true })
+            {
+                await Task.WhenAll(
+                    _motion.FadeAsync(TitleBarFocusVeil, 0, 1, 200),
+                    _motion.FadeAsync(FullFocusOverlay, 0, 1, 200),
+                    _motion.FadeAndTranslateAsync(CenteredFocusCard, 0, 1, 12, 0, 220));
+            }
+            else
+            {
+                TitleBarFocusVeil.Opacity = 1;
+                FullFocusOverlay.Opacity = 1;
+                CenteredFocusCard.Opacity = 1;
+                CenteredFocusTransform.Y = 0;
+            }
+        }
+    }
+
+    private async Task HideFocusVeilsAsync()
+    {
+        if (_motion is { EffectiveEnabled: true })
+        {
+            var tasks = new List<Task>();
+            if (TitleBarFocusVeil.Visibility == Visibility.Visible)
+                tasks.Add(_motion.FadeAsync(TitleBarFocusVeil, TitleBarFocusVeil.Opacity, 0, 160));
+            if (SidebarFocusVeil.Visibility == Visibility.Visible)
+                tasks.Add(_motion.FadeAsync(SidebarFocusVeil, SidebarFocusVeil.Opacity, 0, 160));
+            if (ContentFocusVeil.Visibility == Visibility.Visible)
+                tasks.Add(_motion.FadeAsync(ContentFocusVeil, ContentFocusVeil.Opacity, 0, 160));
+            if (FullFocusOverlay.Visibility == Visibility.Visible)
+                tasks.Add(_motion.FadeAsync(FullFocusOverlay, FullFocusOverlay.Opacity, 0, 160));
+            if (tasks.Count > 0)
+                await Task.WhenAll(tasks);
+        }
+
+        if (!_focusVeilVisible)
+        {
+            TitleBarFocusVeil.Visibility = Visibility.Collapsed;
+            TitleBarFocusVeil.Opacity = 0;
+            SidebarFocusVeil.Visibility = Visibility.Collapsed;
+            SidebarFocusVeil.Opacity = 0;
+            ContentFocusVeil.Visibility = Visibility.Collapsed;
+            ContentFocusVeil.Opacity = 0;
+            FullFocusOverlay.Visibility = Visibility.Collapsed;
+            FullFocusOverlay.Opacity = 0;
+        }
+    }
+
+    private void FocusPause_Click(object sender, RoutedEventArgs e) => _focusTimer?.TogglePause();
+    private async void FocusComplete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_focusTimer != null) await _focusTimer.StopAsync(completeTask: true);
+    }
+    private async void FocusStop_Click(object sender, RoutedEventArgs e)
+    {
+        if (_focusTimer != null) await _focusTimer.StopAsync(completeTask: false);
+    }
+
+    private void OnGlobalDataChanged() => _ = RefreshSidebarBadgesAsync();
+
+    private async Task RefreshSidebarBadgesAsync()
+    {
+        try
+        {
+            var tasks = App.Services.GetRequiredService<ITaskService>();
+            var overdueCount = (await tasks.GetOverdueInstancesAsync()).Count();
+            var todayOpen = (await tasks.GetInstancesForDateAsync(DateTime.Today))
+                .Count(i => i.Status is Domain.Entities.CompletionStatus.Pending or Domain.Entities.CompletionStatus.Overdue);
+
+            Dispatcher.Invoke(() =>
+            {
+                OverdueDot.Visibility = overdueCount > 0 && !_sidebarCollapsed ? Visibility.Visible : Visibility.Collapsed;
+                if (todayOpen > 0 && !_sidebarCollapsed)
+                {
+                    TodayCountText.Text = todayOpen.ToString();
+                    TodayCountPill.Visibility = Visibility.Visible;
+                }
+                else
+                {
+                    TodayCountPill.Visibility = Visibility.Collapsed;
+                }
+            });
+        }
+        catch { }
     }
 
     public void ApplyToastPositionFromSettings(string position)
@@ -187,16 +453,49 @@ public partial class MainWindow : Window
 
     private void Window_StateChanged(object sender, EventArgs e)
     {
-        if (WindowState == WindowState.Minimized)
+        // Normal minimize stays on taskbar; only Close (X) sends TaskDash to the tray.
+        UpdateMaximizedChrome();
+    }
+
+    private void UpdateMaximizedChrome()
+    {
+        if (MaxRestoreButton != null)
         {
-            Hide();
-            _trayIcon?.ShowBalloonTip(1000, "TaskDash", "Still running in the tray. Ctrl+Shift+T to restore.", Forms.ToolTipIcon.Info);
+            MaxRestoreButton.Content = WindowState == WindowState.Maximized ? "\u2750" : "\u25A1";
+            MaxRestoreButton.ToolTip = WindowState == WindowState.Maximized ? "Restore" : "Maximize";
+        }
+        if (Content is FrameworkElement root)
+        {
+            root.Margin = WindowState == WindowState.Maximized
+                ? new Thickness(7)
+                : new Thickness(0);
         }
     }
 
     private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (!_reallyExit && _keepRunningInTrayOnClose)
+        {
+            _ = PersistUiStateAsync();
+            e.Cancel = true;
+            Hide();
+            _trayIcon?.ShowBalloon("TaskDash", "Running in the tray. Press Ctrl+Shift+T to restore.");
+            return;
+        }
+
+        // True exit: flush window state and any active focus session synchronously
+        try { PersistUiStateAsync().Wait(TimeSpan.FromSeconds(2)); } catch { }
+        try
+        {
+            if (_focusTimer is { IsActive: true })
+                _focusTimer.StopAsync(completeTask: false).Wait(TimeSpan.FromSeconds(2));
+        }
+        catch { }
+
         ThemeManager.ThemeChanged -= OnThemeChanged;
+        AppEvents.DataChanged -= OnGlobalDataChanged;
+        if (_focusTimer != null)
+            _focusTimer.StateChanged -= OnFocusTimerStateChanged;
         try
         {
             var helper = new WindowInteropHelper(this);
@@ -205,18 +504,8 @@ public partial class MainWindow : Window
         }
         catch { }
 
-        _ = PersistUiStateAsync();
-
-        if (!_reallyExit)
-        {
-            e.Cancel = true;
-            WindowState = WindowState.Minimized;
-            return;
-        }
-
         if (_trayIcon != null)
         {
-            _trayIcon.Visible = false;
             _trayIcon.Dispose();
             _trayIcon = null;
         }
@@ -256,8 +545,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private async void Navigate(string tag)
+    private void Navigate(string tag) => _ = NavigateAsync(tag);
+
+    private async Task NavigateAsync(string tag)
     {
+        var version = ++_navVersion;
         _nav ??= App.Services.GetService<INavigationService>();
         var view = _nav != null ? _nav.GetOrCreate(tag) : tag switch
         {
@@ -269,25 +561,67 @@ public partial class MainWindow : Window
             _ => new TodayView()
         };
         _nav?.Navigate(tag);
+        SetActiveNav(tag);
 
         var ms = Math.Clamp(_pageTransitionMs, 80, 400);
-        var outMs = Math.Max(80, (int)(ms * 0.65));
+        var outMs = Math.Max(60, (int)(ms * 0.55));
 
-        if (_motion is { Enabled: true } && ContentArea.Content is UIElement)
+        if (_motion is { EffectiveEnabled: true } && ContentArea.Content is UIElement && !ReferenceEquals(ContentArea.Content, view))
         {
-            await _motion.FadeAndTranslateAsync(ContentArea, 1, 0, 0, 8, outMs);
+            await _motion.FadeAndTranslateAsync(ContentArea, 1, 0, 0, 6, outMs);
+            if (version != _navVersion) return;
             ContentArea.Content = view;
             ContentArea.Opacity = 0;
             if (ContentArea.RenderTransform is not System.Windows.Media.TranslateTransform)
                 ContentArea.RenderTransform = new System.Windows.Media.TranslateTransform();
-            await _motion.FadeAndTranslateAsync(ContentArea, 0, 1, 10, 0, ms);
+            await _motion.FadeAndTranslateAsync(ContentArea, 0, 1, 8, 0, ms);
+            if (version != _navVersion) return;
         }
         else
         {
             ContentArea.Content = view;
             ContentArea.Opacity = 1;
+            if (ContentArea.RenderTransform is System.Windows.Media.TranslateTransform tt)
+                tt.Y = 0;
         }
-        SetActiveNav(tag);
+    }
+
+    public void ApplyKeepInTrayFromSettings(bool keepInTray)
+    {
+        _keepRunningInTrayOnClose = keepInTray;
+    }
+
+    public void ApplyBackdropFromSettings(bool useMica)
+    {
+        _useMicaBackdrop = useMica;
+        var dark = !ThemeManager.Current.Definition.IsLight;
+        WindowBackdrop.Apply(this, _useMicaBackdrop, dark);
+        ApplyMicaSurfaceTint();
+    }
+
+    private void ApplyMicaSurfaceTint()
+    {
+        try
+        {
+            if (_useMicaBackdrop && Environment.OSVersion.Version.Build >= 22000)
+            {
+                var p = ThemeManager.Current;
+                var side = Color.FromArgb(224, p.SidebarBackground.R, p.SidebarBackground.G, p.SidebarBackground.B);
+                var bg = Color.FromArgb(240, p.Background.R, p.Background.G, p.Background.B);
+                var sideBrush = new SolidColorBrush(side); sideBrush.Freeze();
+                var bgBrush = new SolidColorBrush(bg); bgBrush.Freeze();
+                TitleBarBorder.Background = sideBrush;
+                SidebarBorder.Background = sideBrush;
+                ContentBorder.Background = bgBrush;
+            }
+            else
+            {
+                TitleBarBorder.SetResourceReference(Border.BackgroundProperty, "Theme.SidebarBackground");
+                SidebarBorder.SetResourceReference(Border.BackgroundProperty, "Theme.SidebarBackground");
+                ContentBorder.SetResourceReference(Border.BackgroundProperty, "Theme.Background");
+            }
+        }
+        catch { }
     }
 
     public void ApplyPageTransitionMs(int ms)
@@ -324,9 +658,13 @@ public partial class MainWindow : Window
         {
             _settings ??= App.Services.GetRequiredService<ISettingsService>();
             var s = await _settings.GetAsync();
+            _useMicaBackdrop = s.UseMicaBackdrop;
+            _keepRunningInTrayOnClose = s.KeepRunningInTrayOnClose;
             var dark = !(ThemeManager.Current.Definition.IsLight);
-            WindowBackdrop.Apply(this, s.UseMicaBackdrop, dark);
+            WindowBackdrop.Apply(this, _useMicaBackdrop, dark);
+            ApplyMicaSurfaceTint();
             ThemeManager.ThemeChanged += OnThemeChanged;
+            InitTray();
 
             if (_motion != null)
                 _motion.Enabled = s.AnimationsEnabled;
@@ -336,32 +674,55 @@ public partial class MainWindow : Window
             ApplyToastAlignment(s.ToastPosition);
             ApplyUiScaleFromSettings(s.UiScalePercent);
 
-            // Restore window bounds (ignore 0,0 sentinel from first-run schema defaults)
+            // Restore window bounds safely within visible virtual screen
             if (s.WindowWidth > 200 && s.WindowHeight > 200)
             {
-                Width = s.WindowWidth;
-                Height = s.WindowHeight;
+                Width = Math.Min(s.WindowWidth, SystemParameters.VirtualScreenWidth);
+                Height = Math.Min(s.WindowHeight, SystemParameters.VirtualScreenHeight);
                 if (!double.IsNaN(s.WindowLeft) && !double.IsNaN(s.WindowTop)
                     && (Math.Abs(s.WindowLeft) > 0.5 || Math.Abs(s.WindowTop) > 0.5))
                 {
-                    WindowStartupLocation = WindowStartupLocation.Manual;
-                    Left = s.WindowLeft;
-                    Top = s.WindowTop;
+                    var minX = SystemParameters.VirtualScreenLeft;
+                    var minY = SystemParameters.VirtualScreenTop;
+                    var maxX = minX + SystemParameters.VirtualScreenWidth - 120;
+                    var maxY = minY + SystemParameters.VirtualScreenHeight - 80;
+                    if (s.WindowLeft >= minX - 20 && s.WindowLeft <= maxX
+                        && s.WindowTop >= minY - 20 && s.WindowTop <= maxY)
+                    {
+                        WindowStartupLocation = WindowStartupLocation.Manual;
+                        Left = s.WindowLeft;
+                        Top = s.WindowTop;
+                    }
                 }
             }
             if (s.WindowMaximized)
                 WindowState = WindowState.Maximized;
+            UpdateMaximizedChrome();
 
-            // Restore last view
-            if (!string.IsNullOrWhiteSpace(s.LastView) && s.LastView != "Today")
-                Navigate(s.LastView);
+            // Navigate once to the restored last view (or Today)
+            var initialView = string.IsNullOrWhiteSpace(s.LastView) ? "Today" : s.LastView;
+            await NavigateAsync(initialView);
 
             RegisterGlobalHotkey();
-            await ShowStartupToastAsync();
+            await RefreshSidebarBadgesAsync();
+
+            if (App.StartMinimizedToTray)
+            {
+                Hide();
+            }
+            else
+            {
+                await ShowStartupToastAsync();
+                if (!s.HasCompletedOnboarding)
+                {
+                    new OnboardingWindow(isReplay: false) { Owner = this }.ShowDialog();
+                }
+            }
         }
         catch
         {
             WindowBackdrop.Apply(this, false, true);
+            await NavigateAsync("Today");
         }
     }
 
@@ -440,9 +801,8 @@ public partial class MainWindow : Window
     {
         try
         {
-            var settings = App.Services.GetRequiredService<ISettingsService>();
-            var s = settings.GetAsync().GetAwaiter().GetResult();
-            WindowBackdrop.Apply(this, s.UseMicaBackdrop, !p.Definition.IsLight);
+            WindowBackdrop.Apply(this, _useMicaBackdrop, !p.Definition.IsLight);
+            ApplyMicaSurfaceTint();
         }
         catch { }
     }
@@ -451,6 +811,24 @@ public partial class MainWindow : Window
     private void MaxRestore_Click(object sender, RoutedEventArgs e)
         => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
+    private void OpenPalette_Click(object sender, RoutedEventArgs e) => OpenPalette();
+    private void QuickAdd_Click(object sender, RoutedEventArgs e) => new AddTaskWindow { Owner = this }.ShowDialog();
+
+    private void SidebarToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _sidebarCollapsed = !_sidebarCollapsed;
+        SidebarColumn.Width = new GridLength(_sidebarCollapsed ? 62 : 216);
+        var vis = _sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        LblToday.Visibility = vis;
+        LblTasks.Visibility = vis;
+        LblPlanning.Visibility = vis;
+        LblCalendar.Visibility = vis;
+        LblAnalytics.Visibility = vis;
+        LblSettings.Visibility = vis;
+        SidebarQuickAddLabel.Visibility = vis;
+        ShortcutHint.Visibility = vis;
+        _ = RefreshSidebarBadgesAsync();
+    }
 
     private static bool IsEditableFocused()
     {
@@ -461,10 +839,27 @@ public partial class MainWindow : Window
 
     private void Window_PreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
+        // While immersed in Focus Mode, suppress app-wide navigation/editing hotkeys
+        if (_focusTimer is { IsActive: true })
+        {
+            if (e.Key == Key.Space && !IsEditableFocused())
+            {
+                _focusTimer.TogglePause();
+                e.Handled = true;
+            }
+            return;
+        }
+
         // Always allow Ctrl+K and Esc
         if (e.Key == Key.K && Keyboard.Modifiers == ModifierKeys.Control)
         {
             OpenPalette();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == Key.Escape && InspectorDrawer.Visibility == Visibility.Visible)
+        {
+            CloseInspector();
             e.Handled = true;
             return;
         }
@@ -474,16 +869,25 @@ public partial class MainWindow : Window
 
         if (Keyboard.Modifiers == ModifierKeys.None)
         {
+            if (ContentArea.Content is TodayView todayView && todayView.HandleKeyDown(e.Key))
+            {
+                e.Handled = true;
+                return;
+            }
+            if (ContentArea.Content is TasksView tasksView && tasksView.HandleKeyDown(e.Key))
+            {
+                e.Handled = true;
+                return;
+            }
+
             switch (e.Key)
             {
                 case Key.N:
-                    if (new AddTaskWindow { Owner = this }.ShowDialog() == true)
-                        AppEvents.RaiseDataChanged();
+                    new AddTaskWindow { Owner = this }.ShowDialog();
                     e.Handled = true;
                     return;
                 case Key.F:
-                    Navigate("Tasks");
-                    if (ContentArea.Content is TasksView tv) tv.FocusSearchBox();
+                    _ = NavigateAndFocusSearchAsync();
                     e.Handled = true;
                     return;
                 case Key.D1: case Key.NumPad1: Navigate("Today"); e.Handled = true; return;
@@ -500,8 +904,7 @@ public partial class MainWindow : Window
             switch (e.Key)
             {
                 case Key.N:
-                    if (new AddTaskWindow { Owner = this }.ShowDialog() == true)
-                        AppEvents.RaiseDataChanged();
+                    new AddTaskWindow { Owner = this }.ShowDialog();
                     e.Handled = true;
                     break;
                 case Key.D1: case Key.NumPad1: Navigate("Today"); e.Handled = true; break;
@@ -511,18 +914,40 @@ public partial class MainWindow : Window
                 case Key.D5: case Key.NumPad5: Navigate("Analytics"); e.Handled = true; break;
                 case Key.D6: case Key.NumPad6: Navigate("Settings"); e.Handled = true; break;
                 case Key.F:
-                    Navigate("Tasks");
-                    if (ContentArea.Content is TasksView tv) tv.FocusSearchBox();
+                    _ = NavigateAndFocusSearchAsync();
                     e.Handled = true;
                     break;
             }
         }
     }
 
+    private async Task NavigateAndFocusSearchAsync()
+    {
+        await NavigateAsync("Tasks");
+        if (ContentArea.Content is TasksView tv)
+            tv.FocusSearchBox();
+    }
+
+    private CommandPaletteWindow? _paletteWindow;
+
     private void OpenPalette()
     {
         if (_palette == null) return;
+        if (_paletteWindow != null)
+        {
+            try { _paletteWindow.Close(); } catch { }
+            _paletteWindow = null;
+            return;
+        }
+
         var win = new CommandPaletteWindow(_palette) { Owner = this };
-        win.ShowDialog();
+        _paletteWindow = win;
+        win.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_paletteWindow, win))
+                _paletteWindow = null;
+        };
+        win.Show();
+        win.Activate();
     }
 }

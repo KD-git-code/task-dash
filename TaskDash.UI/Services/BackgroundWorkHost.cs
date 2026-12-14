@@ -1,4 +1,3 @@
-using System.Windows.Threading;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using TaskDash.Application.Interfaces;
@@ -7,14 +6,15 @@ using TaskDash.UI.Toasts;
 namespace TaskDash.UI.Services;
 
 /// <summary>
-/// Owns reminder polling, auto-backup, and light maintenance. Non-blocking; uses scopes per cycle.
+/// Owns reminder polling, auto-backup, and light maintenance.
+/// Runs on a cancellable PeriodicTimer off the UI thread; uses DI scopes per cycle.
 /// </summary>
 public sealed class BackgroundWorkHost : IDisposable
 {
     private readonly IServiceProvider _services;
     private readonly ILogger<BackgroundWorkHost> _log;
     private readonly CancellationTokenSource _cts = new();
-    private DispatcherTimer? _timer;
+    private Task? _loopTask;
     private int _tick;
 
     public BackgroundWorkHost(IServiceProvider services, ILogger<BackgroundWorkHost> log)
@@ -25,40 +25,35 @@ public sealed class BackgroundWorkHost : IDisposable
 
     public void Start()
     {
-        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
-        _timer.Tick += async (_, _) => await OnTickAsync();
-        _timer.Start();
+        if (_loopTask != null) return;
         _log.LogInformation("BackgroundWorkHost started");
-
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                await Task.Delay(4000, _cts.Token);
-                await RunBackupCycleAsync();
-                await RunReminderCycleAsync();
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex)
-            {
-                _log.LogWarning(ex, "Background initial cycle failed");
-            }
-        }, _cts.Token);
+        _loopTask = Task.Run(() => RunLoopAsync(_cts.Token), _cts.Token);
     }
 
-    private async Task OnTickAsync()
+    private async Task RunLoopAsync(CancellationToken ct)
     {
-        if (_cts.IsCancellationRequested) return;
-        _tick++;
         try
         {
+            await Task.Delay(TimeSpan.FromSeconds(4), ct);
+            await RunBackupCycleAsync();
             await RunReminderCycleAsync();
-            if (_tick % 10 == 0)
-                await RunBackupCycleAsync();
+
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                _tick++;
+                await RunReminderCycleAsync();
+                if (_tick % 10 == 0)
+                    await RunBackupCycleAsync();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Normal shutdown
         }
         catch (Exception ex)
         {
-            _log.LogWarning(ex, "Background tick failed");
+            _log.LogWarning(ex, "Background loop terminated unexpectedly");
         }
     }
 
@@ -114,8 +109,7 @@ public sealed class BackgroundWorkHost : IDisposable
 
     public void Dispose()
     {
-        _timer?.Stop();
-        _cts.Cancel();
+        try { _cts.Cancel(); } catch { }
         _cts.Dispose();
         _log.LogInformation("BackgroundWorkHost stopped");
     }

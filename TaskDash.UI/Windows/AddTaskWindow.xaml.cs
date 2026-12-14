@@ -2,7 +2,11 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using TaskDash.Application.Interfaces;
+using TaskDash.Application.Models;
+using TaskDash.Application.Services;
 using TaskDash.Domain.Entities;
+using TaskDash.UI.Motion;
+using TaskDash.UI.Toasts;
 
 namespace TaskDash.UI.Windows;
 
@@ -34,7 +38,42 @@ public partial class AddTaskWindow : Window
             };
         }
 
-        Loaded += async (_, _) => await LoadAsync();
+        Loaded += async (_, _) =>
+        {
+            await PlayEnterMotionAsync();
+            await LoadAsync();
+            TitleBox.Focus();
+        };
+    }
+
+    private async Task PlayEnterMotionAsync()
+    {
+        try
+        {
+            var motion = App.Services.GetService<IMotionService>();
+            if (motion is { EffectiveEnabled: true } && RootFrame != null)
+            {
+                RootFrame.Opacity = 0;
+                await Task.WhenAll(
+                    motion.DialogOpacityAsync(RootFrame, 0, 1, 130),
+                    motion.DialogScaleAsync(RootFrame, 0.97, 1.0, 130));
+            }
+        }
+        catch { if (RootFrame != null) RootFrame.Opacity = 1; }
+    }
+
+    private void ShowValidation(string message)
+    {
+        ValidationText.Text = message;
+        ValidationBanner.Visibility = Visibility.Visible;
+    }
+
+    private void ClearValidation()
+    {
+        ValidationBanner.Visibility = Visibility.Collapsed;
+        ValidationText.Text = "";
+        TitleBox.ClearValue(System.Windows.Controls.Border.BorderBrushProperty);
+        TitleBox.ClearValue(System.Windows.Controls.Border.BorderThicknessProperty);
     }
 
     private void InitTimeBoxes()
@@ -49,10 +88,13 @@ public partial class AddTaskWindow : Window
 
     private async Task LoadAsync()
     {
-        var cats = (await _taskService.GetCategoriesAsync()).ToList();
+        var rawCats = (await _taskService.GetCategoriesAsync()).ToList();
+        var catItems = new List<Category> { new Category { Id = Guid.Empty, Name = "General" } };
+        catItems.AddRange(rawCats);
+
         CategoryBox.DisplayMemberPath = "Name";
         CategoryBox.SelectedValuePath = "Id";
-        CategoryBox.ItemsSource = cats;
+        CategoryBox.ItemsSource = catItems;
 
         // Dependency candidates: all active tasks except the one being edited
         var active = (await _taskService.GetActiveTasksAsync()).ToList();
@@ -67,8 +109,9 @@ public partial class AddTaskWindow : Window
 
         if (_editing == null)
         {
-            if (cats.Count > 0) CategoryBox.SelectedIndex = 0;
-            DeadlinePicker.SelectedDate = _presetDate?.Date ?? DateTime.Today;
+            CategoryBox.SelectedIndex = 0;
+            DeadlinePicker.SelectedDate = _presetDate?.Date;
+            UpdateDeadlineTimeState();
             return;
         }
 
@@ -79,9 +122,15 @@ public partial class AddTaskWindow : Window
         PriorityBox.SelectedIndex = (int)_editing.Priority;
 
         if (_editing.CategoryId.HasValue)
+        {
             CategoryBox.SelectedValue = _editing.CategoryId.Value;
-        else if (cats.Count > 0)
+            if (CategoryBox.SelectedIndex < 0)
+                CategoryBox.SelectedIndex = 0;
+        }
+        else
+        {
             CategoryBox.SelectedIndex = 0;
+        }
 
         if (_editing.Deadline.HasValue)
         {
@@ -94,6 +143,11 @@ public partial class AddTaskWindow : Window
                 .First().i;
             MinuteBox.SelectedIndex = idx;
         }
+        else
+        {
+            DeadlinePicker.SelectedDate = null;
+        }
+        UpdateDeadlineTimeState();
 
         // Type + recurrence
         TypeBox.SelectedIndex = _editing.Type switch
@@ -125,6 +179,24 @@ public partial class AddTaskWindow : Window
         }
     }
 
+    private void UpdateDeadlineTimeState()
+    {
+        var hasDate = DeadlinePicker.SelectedDate.HasValue;
+        HourBox.IsEnabled = hasDate;
+        MinuteBox.IsEnabled = hasDate;
+    }
+
+    private void DeadlinePicker_SelectedDateChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateDeadlineTimeState();
+    }
+
+    private void ClearDeadline_Click(object sender, RoutedEventArgs e)
+    {
+        DeadlinePicker.SelectedDate = null;
+        UpdateDeadlineTimeState();
+    }
+
     private void LoadRecurrenceUi(TaskItem task)
     {
         if (task.Type != TaskType.CustomRecurring || task.Recurrence == null)
@@ -148,7 +220,8 @@ public partial class AddTaskWindow : Window
                 break;
             case RecurrenceType.Monthly when r.MonthlyMode == MonthlyRecurrenceMode.LastWeekday:
                 RecurrenceKindBox.SelectedIndex = 4;
-                LastWeekdayBox.SelectedIndex = r.Weekday ?? 0;
+                var wd = r.Weekday ?? 1;
+                LastWeekdayBox.SelectedIndex = wd == 0 ? 6 : Math.Clamp(wd - 1, 0, 5);
                 break;
             case RecurrenceType.Monthly:
                 RecurrenceKindBox.SelectedIndex = 3;
@@ -210,31 +283,39 @@ public partial class AddTaskWindow : Window
 
     private async void Create_Click(object sender, RoutedEventArgs e)
     {
-        var title = TitleBox.Text?.Trim();
-        if (string.IsNullOrWhiteSpace(title))
+        ClearValidation();
+
+        var request = BuildWriteRequest();
+        var preCheck = TaskWriteValidator.Validate(request);
+        if (!preCheck.Succeeded)
         {
-            TitleBox.BorderBrush = (System.Windows.Media.Brush)FindResource("Theme.Danger");
-            TitleBox.BorderThickness = new Thickness(1.5);
-            TitleBox.Focus();
+            if (string.IsNullOrWhiteSpace(request.Title))
+            {
+                TitleBox.BorderBrush = (System.Windows.Media.Brush)FindResource("Theme.Danger");
+                TitleBox.BorderThickness = new Thickness(1.5);
+                TitleBox.Focus();
+            }
+            ShowValidation(string.Join("\n", preCheck.Errors));
             return;
         }
-        TitleBox.ClearValue(System.Windows.Controls.Border.BorderBrushProperty);
-        TitleBox.ClearValue(System.Windows.Controls.Border.BorderThicknessProperty);
 
         try
         {
             if (_editing == null)
             {
-                var task = BuildNewTask(title);
-                ApplyReminder(task);
-                ResultTask = await _taskService.CreateTaskAsync(task);
-                await _taskService.SetTaskTagsAsync(ResultTask.Id, TagsBox.Text);
-                await ApplyDependencyAsync(ResultTask.Id);
+                var res = await _taskService.CreateFromWriteAsync(request);
+                if (!res.Succeeded)
+                {
+                    ShowValidation(string.Join("\n", res.Errors));
+                    return;
+                }
+                ResultTask = res.Value;
+                App.Services.GetService<IToastService>()?.Success($"Added \"{ResultTask?.Title}\"");
             }
             else
             {
+                request.Id = _editing.Id;
                 var isRecurring = _editing.Type is TaskType.Daily or TaskType.CustomRecurring;
-                RecurrenceEditScope scope = RecurrenceEditScope.EntireSeries;
 
                 if (isRecurring)
                 {
@@ -243,28 +324,27 @@ public partial class AddTaskWindow : Window
                         isDelete: false) { Owner = this };
                     if (dlg.ShowDialog() != true)
                         return;
-                    scope = dlg.SelectedScope;
-                }
 
-                var updated = BuildNewTask(title);
-                updated.Id = _editing.Id;
-                ApplyReminder(updated);
-
-                if (isRecurring)
-                {
-                    await _taskService.UpdateRecurringTaskAsync(_editing.Id, _instanceId, updated, scope);
+                    var updated = new TaskItem { Id = _editing.Id };
+                    TaskWriteValidator.ApplyToEntity(request, updated);
+                    await _taskService.UpdateRecurringTaskAsync(_editing.Id, _instanceId, updated, dlg.SelectedScope);
+                    await _taskService.SetTaskTagsAsync(_editing.Id, request.TagsText);
+                    await ApplyDependencyAsync(_editing.Id);
+                    ResultTask = _editing;
                 }
                 else
                 {
-                    ApplyToExisting(_editing, title);
-                    ApplyReminder(_editing);
-                    await _taskService.UpdateTaskAsync(_editing);
+                    var res = await _taskService.UpdateFromWriteAsync(request);
+                    if (!res.Succeeded)
+                    {
+                        ShowValidation(string.Join("\n", res.Errors));
+                        return;
+                    }
                     await _taskService.EnsureInstancesAroundTodayAsync();
+                    ResultTask = _editing;
                 }
 
-                await _taskService.SetTaskTagsAsync(_editing.Id, TagsBox.Text);
-                await ApplyDependencyAsync(_editing.Id);
-                ResultTask = _editing;
+                App.Services.GetService<IToastService>()?.Success("Task saved.");
             }
 
             AppEvents.RaiseDataChanged();
@@ -273,9 +353,98 @@ public partial class AddTaskWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Failed to save task:\n" + ex.Message, "Error",
-                MessageBoxButton.OK, MessageBoxImage.Error);
+            ShowValidation("Failed to save task: " + ex.Message);
         }
+    }
+
+    private TaskWriteRequest BuildWriteRequest()
+    {
+        var type = TypeBox.SelectedIndex switch
+        {
+            1 => TaskType.Daily,
+            2 => TaskType.CustomRecurring,
+            _ => TaskType.OneTime
+        };
+
+        var reminderOffset = ReminderBox.SelectedIndex switch
+        {
+            1 => 0,
+            2 => 15,
+            3 => 30,
+            4 => 60,
+            5 => 1440,
+            _ => -1
+        };
+
+        var req = new TaskWriteRequest
+        {
+            Id = _editing?.Id,
+            Title = TitleBox.Text?.Trim() ?? "",
+            Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim(),
+            Type = type,
+            Priority = (Priority)Math.Clamp(PriorityBox.SelectedIndex, 0, 3),
+            CategoryId = GetSelectedGuid(CategoryBox),
+            StartDate = _editing?.StartDate,
+            Deadline = GetDeadline(),
+            EstimatedMinutes = ParseEstimatedMinutes(),
+            TagsText = TagsBox.Text,
+            DependsOnTaskId = GetSelectedGuid(DependsOnBox),
+            ReminderEnabled = reminderOffset >= 0,
+            ReminderOffsetMinutes = Math.Max(0, reminderOffset)
+        };
+
+        if (type == TaskType.CustomRecurring)
+        {
+            var kind = RecurrenceKindBox.SelectedIndex;
+            if (!int.TryParse(IntervalBox.Text?.Trim(), out var interval))
+                interval = 1;
+
+            switch (kind)
+            {
+                case 0: // selected weekdays
+                    req.RecurrenceType = RecurrenceType.Weekly;
+                    req.RecurrenceInterval = 1;
+                    req.DaysOfWeek = CollectWeekdaysOrEmpty();
+                    break;
+                case 1: // every N days
+                    req.RecurrenceType = RecurrenceType.Daily;
+                    req.RecurrenceInterval = interval;
+                    break;
+                case 2: // every N weeks
+                    req.RecurrenceType = RecurrenceType.Weekly;
+                    req.RecurrenceInterval = interval;
+                    req.DaysOfWeek = CollectWeekdaysOrEmpty();
+                    break;
+                case 3: // monthly day of month
+                    req.RecurrenceType = RecurrenceType.Monthly;
+                    req.RecurrenceInterval = 1;
+                    req.MonthlyMode = MonthlyRecurrenceMode.DayOfMonth;
+                    req.DayOfMonth = int.TryParse(DayOfMonthBox.Text?.Trim(), out var dom) ? dom : 0;
+                    break;
+                case 4: // last weekday
+                    req.RecurrenceType = RecurrenceType.Monthly;
+                    req.RecurrenceInterval = 1;
+                    req.MonthlyMode = MonthlyRecurrenceMode.LastWeekday;
+                    // ComboBox: 0=Mon..6=Sun → DayOfWeek: 1..6, 0
+                    req.Weekday = LastWeekdayBox.SelectedIndex == 6 ? 0 : LastWeekdayBox.SelectedIndex + 1;
+                    break;
+            }
+        }
+
+        return req;
+    }
+
+    private string CollectWeekdaysOrEmpty()
+    {
+        var days = new List<int>();
+        if (Mon.IsChecked == true) days.Add(1);
+        if (Tue.IsChecked == true) days.Add(2);
+        if (Wed.IsChecked == true) days.Add(3);
+        if (Thu.IsChecked == true) days.Add(4);
+        if (Fri.IsChecked == true) days.Add(5);
+        if (Sat.IsChecked == true) days.Add(6);
+        if (Sun.IsChecked == true) days.Add(0);
+        return string.Join(",", days);
     }
 
     private async Task ApplyDependencyAsync(Guid taskId)
@@ -300,145 +469,11 @@ public partial class AddTaskWindow : Window
         return null;
     }
 
-    private TaskItem BuildNewTask(string title)
-    {
-        var task = new TaskItem
-        {
-            Title = title,
-            Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim(),
-            Priority = (Priority)PriorityBox.SelectedIndex,
-            CategoryId = GetSelectedGuid(CategoryBox),
-            Deadline = GetDeadline(),
-            EstimatedMinutes = ParseEstimatedMinutes()
-        };
-        ApplyTypeAndRecurrence(task);
-        return task;
-    }
-
-    private void ApplyToExisting(TaskItem task, string title)
-    {
-        task.Title = title;
-        task.Notes = string.IsNullOrWhiteSpace(NotesBox.Text) ? null : NotesBox.Text.Trim();
-        task.Priority = (Priority)PriorityBox.SelectedIndex;
-        task.CategoryId = GetSelectedGuid(CategoryBox);
-        task.Deadline = GetDeadline();
-        task.EstimatedMinutes = ParseEstimatedMinutes();
-        ApplyTypeAndRecurrence(task);
-    }
-
     private int? ParseEstimatedMinutes()
     {
         if (int.TryParse(EstimatedMinutesBox.Text?.Trim(), out var m) && m > 0)
             return m;
         return null;
-    }
-
-    private void ApplyReminder(TaskItem task)
-    {
-        task.Reminders ??= new List<Reminder>();
-        task.Reminders.Clear();
-
-        TimeSpan? offset = ReminderBox.SelectedIndex switch
-        {
-            1 => TimeSpan.Zero,
-            2 => TimeSpan.FromMinutes(15),
-            3 => TimeSpan.FromMinutes(30),
-            4 => TimeSpan.FromHours(1),
-            5 => TimeSpan.FromDays(1),
-            _ => null
-        };
-
-        if (offset.HasValue)
-        {
-            task.Reminders.Add(new Reminder
-            {
-                TaskId = task.Id,
-                OffsetBeforeDeadline = offset.Value,
-                IsEnabled = true
-            });
-        }
-    }
-
-    private void ApplyTypeAndRecurrence(TaskItem task)
-    {
-        switch (TypeBox.SelectedIndex)
-        {
-            case 0:
-                task.Type = TaskType.OneTime;
-                task.Recurrence = null;
-                break;
-            case 1:
-                task.Type = TaskType.Daily;
-                task.Recurrence = null;
-                break;
-            case 2:
-                task.Type = TaskType.CustomRecurring;
-                task.Recurrence ??= new RecurrenceRule { TaskId = task.Id };
-                ApplyCustomRecurrenceRule(task.Recurrence);
-                break;
-        }
-    }
-
-    private void ApplyCustomRecurrenceRule(RecurrenceRule rule)
-    {
-        var kind = RecurrenceKindBox.SelectedIndex;
-        if (!int.TryParse(IntervalBox.Text?.Trim(), out var interval) || interval < 1)
-            interval = 1;
-
-        switch (kind)
-        {
-            case 0: // selected weekdays
-                rule.Type = RecurrenceType.Weekly;
-                rule.Interval = 1;
-                rule.DaysOfWeek = CollectWeekdays();
-                rule.MonthlyMode = MonthlyRecurrenceMode.DayOfMonth;
-                rule.DayOfMonth = null;
-                rule.Weekday = null;
-                break;
-            case 1: // every N days
-                rule.Type = RecurrenceType.Daily;
-                rule.Interval = interval;
-                rule.DaysOfWeek = null;
-                break;
-            case 2: // every N weeks
-                rule.Type = RecurrenceType.Weekly;
-                rule.Interval = interval;
-                rule.DaysOfWeek = CollectWeekdays();
-                break;
-            case 3: // monthly day of month
-                rule.Type = RecurrenceType.Monthly;
-                rule.Interval = 1;
-                rule.MonthlyMode = MonthlyRecurrenceMode.DayOfMonth;
-                if (!int.TryParse(DayOfMonthBox.Text?.Trim(), out var dom) || dom < 1 || dom > 31)
-                    dom = 1;
-                rule.DayOfMonth = dom;
-                rule.Weekday = null;
-                rule.DaysOfWeek = null;
-                break;
-            case 4: // last weekday
-                rule.Type = RecurrenceType.Monthly;
-                rule.Interval = 1;
-                rule.MonthlyMode = MonthlyRecurrenceMode.LastWeekday;
-                rule.Weekday = LastWeekdayBox.SelectedIndex; // 0=Sun … 6=Sat
-                rule.DayOfMonth = null;
-                rule.DaysOfWeek = null;
-                break;
-        }
-    }
-
-    private string CollectWeekdays()
-    {
-        var days = new List<int>();
-        if (Mon.IsChecked == true) days.Add(1);
-        if (Tue.IsChecked == true) days.Add(2);
-        if (Wed.IsChecked == true) days.Add(3);
-        if (Thu.IsChecked == true) days.Add(4);
-        if (Fri.IsChecked == true) days.Add(5);
-        if (Sat.IsChecked == true) days.Add(6);
-        if (Sun.IsChecked == true) days.Add(0);
-        if (days.Count == 0)
-            throw new InvalidOperationException("Select at least one weekday for this recurrence pattern.");
-        return string.Join(",", days);
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e)

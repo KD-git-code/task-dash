@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="4">
         <StackPanel MaxWidth="640">
-            <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
+            <TextBlock Text="Settings" Style="{StaticResource Text.PageTitle}" Margin="0,0,0,18"/>
 
             <!-- Appearance / Theme -->
             <Border Style="{StaticResource Card}">
@@ -24,8 +24,11 @@
                                 <Border Width="180" Margin="0,0,10,10" Padding="12"
                                         CornerRadius="10" Cursor="Hand"
                                         BorderThickness="2"
+                                        Focusable="True"
+                                        AutomationProperties.Name="{Binding DisplayName}"
                                         Background="{DynamicResource Theme.SurfaceElevated}"
                                         MouseLeftButtonUp="ThemeCard_Click"
+                                        KeyDown="ThemeCard_KeyDown"
                                         Tag="{Binding Id}">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -82,15 +85,33 @@
                 </StackPanel>
             </Border>
 
-            <!-- Calendar -->
+            <!-- Calendar & Routine Behaviour -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="CALENDAR" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="CALENDAR &amp; DAILY ROUTINES" Style="{StaticResource SectionHeader}"/>
                     <CheckBox Content="Expand recurring tasks beyond the visible month"
                               IsChecked="{Binding CalendarExpandRecurring}" Margin="0,0,0,6"/>
-                    <TextBlock Text="Off (default): calendar only materialises the month you are viewing, from each series start date. On: generate a long historical/future range for daily and recurring tasks."
+                    <TextBlock Text="Off (default): calendar only materialises the month you are viewing, from each series start date."
                                Foreground="{DynamicResource Theme.TextMuted}"
-                               FontSize="12" TextWrapping="Wrap"/>
+                               FontSize="12" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                    <CheckBox Content="Carry incomplete daily tasks into today (skip past days this week)"
+                              IsChecked="{Binding CarryIncompleteDailyToToday}" Margin="0,0,0,4"/>
+                    <TextBlock Text="Keeps Today calm by marking earlier open daily instances this week as Skipped instead of piling them under Overdue."
+                               Style="{StaticResource Text.Meta}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Startup & System Tray -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="STARTUP &amp; SYSTEM TRAY" Style="{StaticResource SectionHeader}"/>
+                    <CheckBox Content="Keep running in system tray when closed (for background reminders)"
+                              IsChecked="{Binding KeepRunningInTrayOnClose}" Margin="0,0,0,8"/>
+                    <CheckBox Content="Start TaskDash automatically with Windows (quietly in tray)"
+                              IsChecked="{Binding StartWithWindows}" Margin="0,0,0,4"/>
+                    <TextBlock Text="Uses per-user Windows startup (no admin rights required). Restore anytime with Ctrl+Shift+T."
+                               Style="{StaticResource Text.Meta}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
@@ -129,20 +150,38 @@
                                    Foreground="{DynamicResource Theme.TextSecondary}"/>
                     </StackPanel>
                     <TextBlock Text="{Binding LastBackupText}" FontSize="12"
-                               Foreground="{DynamicResource Theme.TextMuted}"/>
+                               Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,10"/>
+
+                    <TextBlock Text="Backup folder" FontWeight="SemiBold" FontSize="12"
+                               Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,4"/>
+                    <TextBlock Text="{Binding BackupFolderDisplay}" FontSize="12" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource Theme.TextMuted}" Margin="0,0,0,8"
+                               ToolTip="{Binding BackupFolderFull}"/>
+                    <StackPanel Orientation="Horizontal">
+                        <Button Content="Change folder…" Style="{StaticResource BtnGhost}" Padding="10,5" FontSize="12"
+                                Margin="0,0,8,0" Command="{Binding ChooseBackupFolderCommand}"/>
+                        <Button Content="Reset default" Style="{StaticResource BtnSubtle}" Padding="10,5" FontSize="12"
+                                Command="{Binding ResetBackupFolderCommand}"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
-            <!-- Data -->
+            <!-- Data & Security -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="DATA" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="DATA &amp; SECURITY" Style="{StaticResource SectionHeader}"/>
                     <TextBlock Text="Database location" FontWeight="SemiBold" Margin="0,0,0,4"/>
                     <TextBlock Text="{Binding DatabasePath}" TextWrapping="Wrap"
                                Foreground="{DynamicResource Theme.TextSecondary}" Margin="0,0,0,10"/>
                     <Button Content="Open data folder" HorizontalAlignment="Left"
-                            Style="{StaticResource BtnGhost}"
+                            Style="{StaticResource BtnGhost}" Margin="0,0,0,14"
                             Command="{Binding OpenDataFolderCommand}"/>
+
+                    <CheckBox Content="Encrypt database at rest (SQLCipher + Windows DPAPI)"
+                              IsChecked="{Binding EncryptDatabaseAtRest}"
+                              Command="{Binding ToggleEncryptionCommand}" Margin="0,0,0,4"/>
+                    <TextBlock Text="Protects taskdash.db using a 256-bit key tied to your Windows user account. Takes effect immediately."
+                               Style="{StaticResource Text.Meta}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
 
@@ -197,15 +236,30 @@
                     <TextBlock Text="KEYBOARD SHORTCUTS" Style="{StaticResource SectionHeader}"/>
                     <TextBlock TextWrapping="Wrap" LineHeight="22" FontSize="13"
                                Foreground="{DynamicResource Theme.TextPrimary}">
-                        <Run FontWeight="SemiBold">Ctrl+K</Run><Run> — Command palette</Run><LineBreak/>
-                        <Run FontWeight="SemiBold">N</Run><Run> — New task (when not typing)</Run><LineBreak/>
-                        <Run FontWeight="SemiBold">F</Run><Run> — Focus search on Tasks</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Ctrl+K</Run><Run> — Command palette (views, themes, templates, app guide)</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">N / Ctrl+N</Run><Run> — New task dialog</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">F / Ctrl+F</Run><Run> — Focus search on Tasks</Run><LineBreak/>
                         <Run FontWeight="SemiBold">1–6</Run><Run> — Today / Tasks / Planning / Calendar / Analytics / Settings</Run><LineBreak/>
-                        <Run FontWeight="SemiBold">Esc</Run><Run> — Dismiss dialog / palette</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">↑ / ↓</Run><Run> — Navigate task rows on Today &amp; Tasks</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Space</Run><Run> — Toggle complete on highlighted task</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Enter</Run><Run> — Open or close Task Inspector for highlighted task</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">E</Run><Run> — Edit highlighted task</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Esc</Run><Run> — Dismiss dialog, palette, or Task Inspector</Run><LineBreak/>
                         <Run FontWeight="SemiBold">Ctrl+Shift+T</Run><Run> — Restore TaskDash from tray (global)</Run>
                     </TextBlock>
                     <TextBlock Margin="0,12,0,0" Style="{StaticResource Text.Meta}" TextWrapping="Wrap"
                                Text="Shortcuts are ignored while focus is in a text field, except Esc and Ctrl+K."/>
+
+                    <TextBlock Text="QUICK-ADD SYNTAX (TODAY VIEW)" Style="{StaticResource SectionHeader}" Margin="0,16,0,6"/>
+                    <Border Background="{DynamicResource Theme.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                            CornerRadius="8" Padding="12,8" Margin="0,0,0,6">
+                        <TextBlock Text="Workout tomorrow 7am #fitness !high ~45m"
+                                   FontFamily="Consolas" FontSize="12.5"
+                                   Foreground="{DynamicResource Theme.TextPrimary}"/>
+                    </Border>
+                    <TextBlock Style="{StaticResource Text.Meta}" TextWrapping="Wrap"
+                               Text="Tokens: today / tomorrow / mon–sun · 7am or 14:30 · #category or #tag · !low !normal !high !critical · ~30m or ~1h."/>
                 </StackPanel>
             </Border>
 
@@ -213,21 +267,55 @@
             <Border Style="{StaticResource Card}">
                 <StackPanel>
                     <TextBlock Text="EXPORT / IMPORT" Style="{StaticResource SectionHeader}"/>
-                    <TextBlock Text="JSON backups can be imported later. Automatic backups keep only the latest N files."
-                               Foreground="{DynamicResource Theme.TextSecondary}"
-                               Margin="0,0,0,12" TextWrapping="Wrap"/>
+                    <Border Background="{DynamicResource Theme.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Theme.Warning}" BorderThickness="1"
+                            CornerRadius="8" Padding="10,8" Margin="0,0,0,12">
+                        <TextBlock Text="Privacy note: JSON exports and automatic backups are unencrypted and contain your task titles and notes."
+                                   Foreground="{DynamicResource Theme.TextSecondary}"
+                                   FontSize="12" TextWrapping="Wrap"/>
+                    </Border>
                     <WrapPanel>
-                        <Button Content="Export JSON" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
+                        <Button Content="Export JSON…" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
                                 Command="{Binding ExportJsonCommand}"/>
-                        <Button Content="Export CSV" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
+                        <Button Content="Export CSV…" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
                                 Command="{Binding ExportCsvCommand}"/>
                         <Button Content="Backup now" Style="{StaticResource BtnSubtle}" Margin="0,0,8,8"
                                 Command="{Binding BackupNowCommand}"/>
                         <Button Content="Import JSON…" Style="{StaticResource BtnGhost}" Margin="0,0,8,8"
                                 Command="{Binding ImportJsonCommand}"/>
+                        <Button Content="Import .ics…" Style="{StaticResource BtnGhost}" Margin="0,0,8,8"
+                                Command="{Binding ImportIcsCommand}"/>
                     </WrapPanel>
                     <TextBlock Text="{Binding StatusMessage}" Margin="0,6,0,0"
                                Foreground="{DynamicResource Theme.Secondary}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Plugins Foundation -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="PLUGINS (SAFE CONNECTOR)" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="{Binding PluginsSummaryText}" Style="{StaticResource Text.Secondary}"
+                               TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <Button Content="Open plugins folder" HorizontalAlignment="Left"
+                            Style="{StaticResource BtnGhost}"
+                            Command="{Binding OpenPluginsFolderCommand}"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Danger Zone (type-to-confirm bulk destructive ops) -->
+            <Border Style="{StaticResource Card}" BorderBrush="{DynamicResource Theme.Danger}">
+                <StackPanel>
+                    <TextBlock Text="DANGER ZONE" Style="{StaticResource SectionHeader}"
+                               Foreground="{DynamicResource Theme.Danger}"/>
+                    <TextBlock Text="Bulk destructive operations require typing a confirmation phrase and cannot be undone."
+                               Style="{StaticResource Text.Meta}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <WrapPanel>
+                        <Button Content="Purge all archived tasks…" Style="{StaticResource BtnGhost}"
+                                Margin="0,0,8,8" Command="{Binding PurgeArchivedCommand}"/>
+                        <Button Content="Wipe all task data…" Style="{StaticResource BtnDanger}"
+                                Margin="0,0,0,8" Command="{Binding WipeAllDataCommand}"/>
+                    </WrapPanel>
                 </StackPanel>
             </Border>
 
@@ -237,10 +325,13 @@
 
             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
-                    <TextBlock Text="ABOUT" Style="{StaticResource SectionHeader}"/>
-                    <TextBlock Text="TaskDash" FontWeight="SemiBold"/>
+                    <TextBlock Text="ABOUT &amp; HELP" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="TaskDash v1.0.0" FontWeight="SemiBold"/>
                     <TextBlock Text="Local-first personal task dashboard"
-                               Foreground="{DynamicResource Theme.TextMuted}"/>
+                               Foreground="{DynamicResource Theme.TextMuted}" Margin="0,2,0,12"/>
+                    <Button Content="Open App Guide" HorizontalAlignment="Left"
+                            Style="{StaticResource BtnGhost}"
+                            Command="{Binding OpenAppGuideCommand}"/>
                 </StackPanel>
             </Border>
         </StackPanel>

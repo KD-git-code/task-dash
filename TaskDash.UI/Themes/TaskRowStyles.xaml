@@ -4,16 +4,22 @@
         <Setter Property="Background" Value="{DynamicResource Theme.Surface}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Theme.BorderSubtle}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="8"/>
-        <Setter Property="Padding" Value="12,10"/>
-        <Setter Property="Margin" Value="0,0,0,6"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="Padding" Value="{DynamicResource Density.RowPadding}"/>
+        <Setter Property="Margin" Value="{DynamicResource Density.RowMargin}"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Theme.SurfaceElevated}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource Theme.Border}"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <Style x:Key="SectionStickyHeader" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource Theme.Background}"/>
-        <Setter Property="Padding" Value="2,12,2,6"/>
-        <Setter Property="Margin" Value="0,4,0,2"/>
+        <Setter Property="Padding" Value="2,10,2,6"/>
+        <Setter Property="Margin" Value="0,2,0,2"/>
     </Style>
 
     <Style x:Key="EmptyStatePanel" TargetType="StackPanel">

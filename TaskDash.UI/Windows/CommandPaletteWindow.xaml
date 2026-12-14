@@ -10,7 +10,8 @@
         Background="Transparent"
         ShowInTaskbar="False"
         Topmost="True"
-        KeyDown="Window_KeyDown">
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Deactivated="Window_Deactivated">
     <Border Background="{DynamicResource Theme.SurfaceElevated}"
             BorderBrush="{DynamicResource Theme.Border}"
             BorderThickness="1" CornerRadius="12" Padding="12"

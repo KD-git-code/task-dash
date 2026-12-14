@@ -36,6 +36,7 @@ public class PlanningService : IPlanningService
         await _taskService.EnsureInstancesForMonthAsync(year, month, expand);
 
         var list = await db.TaskInstances
+            .AsNoTracking()
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.Task != null
@@ -75,6 +76,7 @@ public class PlanningService : IPlanningService
             daysForward: Math.Max(0, (end - DateTime.Today).Days) + 2);
 
         return await db.TaskInstances
+            .AsNoTracking()
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
             .Where(i => i.Task != null

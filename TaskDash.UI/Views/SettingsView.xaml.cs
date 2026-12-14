@@ -22,4 +22,13 @@ public partial class SettingsView : UserControl
             _vm.SelectTheme(themeId);
         }
     }
+
+    private void ThemeCard_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key is Key.Enter or Key.Space && sender is System.Windows.FrameworkElement { Tag: string themeId })
+        {
+            _vm.SelectTheme(themeId);
+            e.Handled = true;
+        }
+    }
 }

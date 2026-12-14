@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <Product>TaskDash</Product>
+    <Company>TaskDash</Company>
+    <Authors>TaskDash</Authors>
+    <Description>Local-first, offline personal task and productivity dashboard for Windows.</Description>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Copyright>Personal local-first software</Copyright>
+  </PropertyGroup>
+</Project>

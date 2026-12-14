@@ -1,24 +1,31 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Microsoft.Extensions.DependencyInjection;
 using TaskDash.Application.Interfaces;
 using TaskDash.Domain.Entities;
-using TaskDash.UI.Windows;
 using TaskDash.UI.Controls;
 using TaskDash.UI.Models;
+using TaskDash.UI.Motion;
+using TaskDash.UI.Services;
+using TaskDash.UI.Themes;
+using TaskDash.UI.Windows;
 
 namespace TaskDash.UI.Views;
 
 public partial class CalendarView : UserControl
 {
     private readonly IPlanningService _planning;
+    private readonly IMotionService? _motion;
     private int _year;
     private int _month;
     private DateTime? _selectedDay;
     private List<Domain.Entities.TaskInstance> _selectedInstances = new();
     private readonly Application.Interfaces.ITaskService? _tasks;
+    private readonly Dictionary<DateTime, Border> _dayCells = new();
     private bool _stale = true;
 
     // Soft heatmap colours (past = green/red, future = faded accent)
@@ -27,25 +34,29 @@ public partial class CalendarView : UserControl
     {
         InitializeComponent();
         _planning = App.Services.GetRequiredService<IPlanningService>();
+        _motion = App.Services.GetService<IMotionService>();
         try { _tasks = App.Services.GetRequiredService<Application.Interfaces.ITaskService>(); } catch { }
         _year = DateTime.Today.Year;
         _month = DateTime.Today.Month;
+        AppEvents.DataChanged += OnDataChanged;
+        ThemeManager.ThemeChanged += OnThemeChanged;
         Loaded += OnLoaded;
-        Unloaded += OnUnloaded;
     }
 
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        AppEvents.DataChanged -= OnDataChanged;
-        AppEvents.DataChanged += OnDataChanged;
         if (_stale)
             await LoadMonthAsync();
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    private async void OnThemeChanged(ThemePalette _)
     {
-        AppEvents.DataChanged -= OnDataChanged;
-        _stale = true;
+        if (!IsLoaded)
+        {
+            _stale = true;
+            return;
+        }
+        await LoadMonthAsync();
     }
 
     private async void OnDataChanged()
@@ -117,13 +128,17 @@ public partial class CalendarView : UserControl
             3 => 200,
             _ => 230
         };
-        return new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+        var brush = new SolidColorBrush(Color.FromArgb(a, c.R, c.G, c.B));
+        brush.Freeze();
+        return brush;
     }
 
     private System.Windows.Media.Brush FadedThemeBrush(string key, byte alpha)
     {
         var c = ThemeColor(key, Color.FromRgb(0xF4, 0x3F, 0x5E));
-        return new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+        var brush = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+        brush.Freeze();
+        return brush;
     }
 
     private static Color ThemeColor(string key, Color fallback)
@@ -140,14 +155,17 @@ public partial class CalendarView : UserControl
     private static System.Windows.Media.Brush DiagonalSplitBrush(Color upper, Color lower)
     {
         // Upper-left triangle = upper colour, lower-right = lower colour (TL→BR diagonal)
+        var upperBrush = new SolidColorBrush(upper); upperBrush.Freeze();
+        var lowerBrush = new SolidColorBrush(lower); lowerBrush.Freeze();
         var group = new DrawingGroup();
         group.Children.Add(new GeometryDrawing(
-            new SolidColorBrush(upper), null,
+            upperBrush, null,
             Geometry.Parse("M0,0 L1,0 L0,1 Z")));
         group.Children.Add(new GeometryDrawing(
-            new SolidColorBrush(lower), null,
+            lowerBrush, null,
             Geometry.Parse("M1,0 L1,1 L0,1 Z")));
-        return new DrawingBrush(group)
+        group.Freeze();
+        var db = new DrawingBrush(group)
         {
             Stretch = Stretch.Fill,
             TileMode = TileMode.None,
@@ -156,6 +174,8 @@ public partial class CalendarView : UserControl
             Viewbox = new Rect(0, 0, 1, 1),
             ViewboxUnits = BrushMappingMode.RelativeToBoundingBox
         };
+        db.Freeze();
+        return db;
     }
 
     private static bool UseLightText(DateTime day, int total, int completed)
@@ -173,6 +193,7 @@ public partial class CalendarView : UserControl
     {
         MonthHeader.Text = new DateTime(_year, _month, 1).ToString("MMMM yyyy");
         MonthGrid.Children.Clear();
+        _dayCells.Clear();
 
         var instances = await _planning.GetInstancesForMonthAsync(_year, _month);
         var byDay = instances.GroupBy(i => i.ScheduledDate.Day)
@@ -205,10 +226,13 @@ public partial class CalendarView : UserControl
             byDay.TryGetValue(dayNum, out var dayInstances);
             dayInstances ??= new List<TaskInstance>();
 
-            int completed = dayInstances.Count(x => x.Status == CompletionStatus.Completed);
+            int completed = dayInstances.Count(x => x.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate);
             int total = dayInstances.Count;
 
             cell.Background = CellBackground(day, total, completed);
+            cell.CornerRadius = new CornerRadius(6);
+            cell.Margin = new Thickness(2);
+            cell.Padding = new Thickness(6, 4, 6, 4);
 
             if (day == DateTime.Today)
             {
@@ -232,7 +256,7 @@ public partial class CalendarView : UserControl
 
             foreach (var inst in dayInstances.Take(3))
             {
-                var mark = inst.Status == CompletionStatus.Completed ? "\u2713 " :
+                var mark = inst.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate ? "\u2713 " :
                            inst.Status == CompletionStatus.Overdue ? "! " : "\u00b7 ";
                 panel.Children.Add(new TextBlock
                 {
@@ -249,16 +273,20 @@ public partial class CalendarView : UserControl
                 {
                     Text = "+" + (dayInstances.Count - 3) + " more",
                     FontSize = 10,
-                    Foreground = lightText ? Brushes.White : Brushes.Gray
+                    Foreground = lightText ? Brushes.White : ThemeBrush("Theme.TextMuted", Brushes.Gray)
                 });
             }
 
             cell.Child = panel;
             cell.Cursor = Cursors.Hand;
+            cell.Focusable = true;
+            AutomationProperties.SetName(cell, total == 0
+                ? $"{day:d MMMM yyyy}, no scheduled tasks"
+                : $"{day:d MMMM yyyy}, {completed} of {total} completed");
             cell.ToolTip = total == 0
-                ? day.ToString("d MMMM yyyy") + "\nNo scheduled tasks\nDouble-click for details"
+                ? day.ToString("d MMMM yyyy") + "\nNo scheduled tasks\nClick for details"
                 : string.Format(
-                    "{0:d MMMM yyyy}\nCompleted: {1}/{2}\nCompletion: {3:0.0}%\nDouble-click for details",
+                    "{0:d MMMM yyyy}\nCompleted: {1}/{2}\nCompletion: {3:0.0}%\nClick for details",
                     day, completed, total, completed * 100.0 / total);
 
             var dayCopy = day;
@@ -268,12 +296,17 @@ public partial class CalendarView : UserControl
                 SelectDay(dayCopy, instancesCopy);
                 e.Handled = true;
             };
-
-            if (_selectedDay == day)
+            cell.KeyDown += (_, e) =>
             {
-                cell.BorderBrush = ThemeBrush("Theme.Secondary", BrushFrom("#6366F1"));
-                cell.BorderThickness = new Thickness(2);
-            }
+                if (e.Key is Key.Enter or Key.Space)
+                {
+                    SelectDay(dayCopy, instancesCopy);
+                    e.Handled = true;
+                }
+            };
+
+            _dayCells[day] = cell;
+            ApplyCellBorder(cell, day);
 
             MonthGrid.Children.Add(cell);
         }
@@ -292,10 +325,36 @@ public partial class CalendarView : UserControl
     }
 
 
+    private void ApplyCellBorder(Border cell, DateTime day)
+    {
+        if (_selectedDay == day)
+        {
+            cell.BorderBrush = ThemeBrush("Theme.Secondary", BrushFrom("#6366F1"));
+            cell.BorderThickness = new Thickness(2);
+        }
+        else if (day == DateTime.Today)
+        {
+            cell.BorderBrush = ThemeBrush("Theme.Accent", BrushFrom("#F43F5E"));
+            cell.BorderThickness = new Thickness(2);
+        }
+        else
+        {
+            cell.BorderBrush = ThemeBrush("Theme.BorderSubtle", BrushFrom("#E0E0E0"));
+            cell.BorderThickness = new Thickness(0.5);
+        }
+    }
+
     private void SelectDay(DateTime day, List<Domain.Entities.TaskInstance> instances)
     {
+        var previous = _selectedDay;
         _selectedDay = day;
         _selectedInstances = instances;
+
+        if (previous is DateTime prev && _dayCells.TryGetValue(prev, out var prevCell))
+            ApplyCellBorder(prevCell, prev);
+        if (_dayCells.TryGetValue(day, out var nextCell))
+            ApplyCellBorder(nextCell, day);
+
         if (DetailTitle != null)
             DetailTitle.Text = day.ToString("dddd, d MMMM yyyy");
         if (DetailSub != null)
@@ -319,33 +378,13 @@ public partial class CalendarView : UserControl
         }
         foreach (var inst in instances)
         {
-            var row = new TaskRowControl { Vm = TaskRowVm.FromInstance(inst), MenuMode = TaskRowMenuMode.Stream };
-            if (_tasks != null)
+            var row = new TaskRowControl
             {
-                row.CompleteRequested += async vm => { await _tasks.CompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
-                row.UncompleteRequested += async vm => { await _tasks.UncompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
-                row.CloseRequested += async vm => { await _tasks.CompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
-                row.ReopenRequested += async vm => { await _tasks.UncompleteInstanceAsync(vm.InstanceId); AppEvents.RaiseDataChanged(); };
-                row.EditRequested += async vm =>
-                {
-                    var task = await _tasks.GetTaskByIdAsync(vm.TaskId);
-                    if (task == null) return;
-                    var win = new AddTaskWindow(task, vm.InstanceId) { Owner = Window.GetWindow(this) };
-                    if (win.ShowDialog() == true) AppEvents.RaiseDataChanged();
-                };
-                row.ArchiveRequested += async vm =>
-                {
-                    if (MessageBox.Show("Archive?", "Archive", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-                    await _tasks.ArchiveTaskAsync(vm.TaskId);
-                    AppEvents.RaiseDataChanged();
-                };
-                row.DeleteRequested += async vm =>
-                {
-                    if (MessageBox.Show("Delete permanently?", "Delete", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
-                    await _tasks.DeleteTaskAsync(vm.TaskId);
-                    AppEvents.RaiseDataChanged();
-                };
-            }
+                Vm = TaskRowVm.FromInstance(inst, showDeadlineTime: true),
+                MenuMode = TaskRowMenuMode.Stream
+            };
+            if (_tasks != null)
+                TaskRowActions.Wire(row, this, _tasks);
             DetailList.Children.Add(row);
         }
     }
@@ -353,29 +392,52 @@ public partial class CalendarView : UserControl
     private void DetailAdd_Click(object sender, RoutedEventArgs e)
     {
         var day = _selectedDay ?? DateTime.Today;
-        var win = new AddTaskWindow(presetDate: day) { Owner = Window.GetWindow(this) };
-        if (win.ShowDialog() == true) AppEvents.RaiseDataChanged();
+        new AddTaskWindow(presetDate: day) { Owner = Window.GetWindow(this) }.ShowDialog();
     }
 
     private async void PrevMonth_Click(object sender, RoutedEventArgs e)
     {
         _month--;
         if (_month < 1) { _month = 12; _year--; }
-        await LoadMonthAsync();
+        await LoadMonthAnimatedAsync(direction: -1);
     }
 
     private async void NextMonth_Click(object sender, RoutedEventArgs e)
     {
         _month++;
         if (_month > 12) { _month = 1; _year++; }
-        await LoadMonthAsync();
+        await LoadMonthAnimatedAsync(direction: 1);
     }
 
     private async void GoToday_Click(object sender, RoutedEventArgs e)
     {
         var today = DateTime.Today;
+        var dir = (today.Year * 12 + today.Month).CompareTo(_year * 12 + _month);
         _year = today.Year;
         _month = today.Month;
+        await LoadMonthAnimatedAsync(direction: dir);
+    }
+
+    private async Task LoadMonthAnimatedAsync(int direction)
+    {
         await LoadMonthAsync();
+        if (_motion is not { EffectiveEnabled: true }) return;
+
+        var offset = direction == 0 ? 0.0 : direction * 20.0;
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var dur = TimeSpan.FromMilliseconds(160);
+
+        MonthHeader.Opacity = 0.25;
+        MonthGrid.Opacity = 0.35;
+        MonthHeader.BeginAnimation(OpacityProperty, new DoubleAnimation(0.25, 1.0, dur) { EasingFunction = ease });
+        MonthGrid.BeginAnimation(OpacityProperty, new DoubleAnimation(0.35, 1.0, dur) { EasingFunction = ease });
+
+        if (Math.Abs(offset) > 0.1)
+        {
+            MonthHeaderTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(offset, 0, dur) { EasingFunction = ease });
+            MonthGridTransform.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(offset * 1.1, 0, dur) { EasingFunction = ease });
+        }
     }
 }

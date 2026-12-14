@@ -5,9 +5,14 @@ using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
+using TaskDash.Application.Common;
 using TaskDash.Application.Interfaces;
 using TaskDash.Domain.Entities;
+using TaskDash.Infrastructure.Security;
+using TaskDash.UI.Services;
 using TaskDash.UI.Themes;
+using TaskDash.UI.Toasts;
+using TaskDash.UI.Windows;
 
 namespace TaskDash.UI.ViewModels;
 
@@ -28,6 +33,8 @@ public partial class SettingsViewModel : ViewModelBase
     private readonly ISettingsService _settingsService;
     private readonly IExportService _exportService;
     private readonly IBackupService _backupService;
+    private readonly ITaskService _taskService;
+    private readonly IIcsImportService _icsService;
 
     [ObservableProperty] private string _databasePath = "";
     [ObservableProperty] private string _statusMessage = "";
@@ -38,6 +45,13 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private bool _autoBackupEnabled = true;
     [ObservableProperty] private int _autoBackupRetainCount = 3;
     [ObservableProperty] private string _lastBackupText = "Never";
+    [ObservableProperty] private string _backupFolderFull = "";
+    [ObservableProperty] private string _backupFolderDisplay = "";
+    [ObservableProperty] private bool _encryptDatabaseAtRest;
+    [ObservableProperty] private bool _carryIncompleteDailyToToday;
+    [ObservableProperty] private bool _startWithWindows;
+    [ObservableProperty] private bool _keepRunningInTrayOnClose = true;
+    [ObservableProperty] private string _pluginsSummaryText = "";
     [ObservableProperty] private string _selectedThemeId = ThemeManager.DefaultThemeId;
     [ObservableProperty] private bool _calendarExpandRecurring;
     [ObservableProperty] private string _uiDensity = DensityManager.Comfortable;
@@ -55,6 +69,8 @@ public partial class SettingsViewModel : ViewModelBase
         _settingsService = App.Services.GetRequiredService<ISettingsService>();
         _exportService = App.Services.GetRequiredService<IExportService>();
         _backupService = App.Services.GetRequiredService<IBackupService>();
+        _taskService = App.Services.GetRequiredService<ITaskService>();
+        _icsService = App.Services.GetRequiredService<IIcsImportService>();
 
         foreach (var def in ThemeManager.AllThemes)
         {
@@ -84,6 +100,15 @@ public partial class SettingsViewModel : ViewModelBase
         AutoBackupEnabled = s.AutoBackupEnabled;
         AutoBackupRetainCount = s.AutoBackupRetainCount;
         LastBackupText = s.LastAutoBackupAt?.ToString("g") ?? "Never";
+        RefreshBackupFolderDisplay(s.CustomBackupFolder);
+        EncryptDatabaseAtRest = DatabaseEncryptionManager.IsEncryptionEnabled(App.AppDataDirectory);
+        CarryIncompleteDailyToToday = s.CarryIncompleteDailyToToday;
+        StartWithWindows = WindowsStartupHelper.IsEnabled() || s.StartWithWindows;
+        KeepRunningInTrayOnClose = s.KeepRunningInTrayOnClose;
+        var pluginHost = App.Services.GetService<PluginHost>();
+        var discoveredCount = pluginHost?.Discovered.Count ?? 0;
+        var loadedCount = pluginHost?.Discovered.Count(p => p.IsLoaded) ?? 0;
+        PluginsSummaryText = $"Plugin SDK v{TaskDash.Core.Plugins.PluginApiVersion.Current} · {discoveredCount} discovered, {loadedCount} active. Plugins are opt-in and isolated from database credentials.";
         SelectedThemeId = string.IsNullOrWhiteSpace(s.ThemeId)
             ? ThemeManager.DefaultThemeId
             : s.ThemeId;
@@ -166,7 +191,11 @@ public partial class SettingsViewModel : ViewModelBase
         s.UiScalePercent = int.TryParse(UiScalePercentText, out var sp) && sp is 100 or 125 or 150 ? sp : 100;
         s.ToastPosition = string.IsNullOrWhiteSpace(ToastPosition) ? "bottom-right" : ToastPosition;
         s.UseMicaBackdrop = UseMicaBackdrop;
+        s.CarryIncompleteDailyToToday = CarryIncompleteDailyToToday;
+        s.StartWithWindows = StartWithWindows;
+        s.KeepRunningInTrayOnClose = KeepRunningInTrayOnClose;
         await _settingsService.SaveAsync(s);
+        WindowsStartupHelper.SetEnabled(s.StartWithWindows);
         DensityManager.Apply(s.UiDensity);
         try
         {
@@ -178,8 +207,8 @@ public partial class SettingsViewModel : ViewModelBase
         {
             if (System.Windows.Application.Current?.MainWindow is MainWindow mw)
             {
-                var dark = !(ThemeManager.Current.Definition.IsLight);
-                WindowBackdrop.Apply(mw, s.UseMicaBackdrop, dark);
+                mw.ApplyBackdropFromSettings(s.UseMicaBackdrop);
+                mw.ApplyKeepInTrayFromSettings(s.KeepRunningInTrayOnClose);
                 mw.ApplyToastPositionFromSettings(s.ToastPosition);
                 mw.ApplyPageTransitionMs(s.PageTransitionMs);
                 mw.ApplyUiScaleFromSettings(s.UiScalePercent);
@@ -194,14 +223,142 @@ public partial class SettingsViewModel : ViewModelBase
         AppEvents.RaiseDataChanged();
     }
 
+    private void RefreshBackupFolderDisplay(string? customFolder)
+    {
+        var actual = _backupService.GetBackupFolder();
+        BackupFolderFull = actual;
+        if (string.IsNullOrWhiteSpace(customFolder))
+        {
+            BackupFolderDisplay = "Default (%LOCALAPPDATA%\\TaskDash\\Backups)";
+        }
+        else
+        {
+            var leaf = Path.GetFileName(customFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            var parent = Path.GetFileName(Path.GetDirectoryName(customFolder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? "");
+            BackupFolderDisplay = string.IsNullOrEmpty(parent) ? customFolder : $"…\\{parent}\\{leaf}";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ChooseBackupFolderAsync()
+    {
+        var dlg = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Choose backup folder",
+            InitialDirectory = Directory.Exists(BackupFolderFull) ? BackupFolderFull : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        var check = BackupPathValidator.ValidateBackupFolder(dlg.FolderName);
+        if (!check.Succeeded)
+        {
+            StatusMessage = check.Error ?? "Invalid backup folder.";
+            App.Services.GetService<IToastService>()?.Warning(StatusMessage);
+            return;
+        }
+
+        var s = await _settingsService.GetAsync();
+        s.CustomBackupFolder = dlg.FolderName;
+        await _settingsService.SaveAsync(s);
+        RefreshBackupFolderDisplay(s.CustomBackupFolder);
+        StatusMessage = $"Backup folder updated: {dlg.FolderName}";
+        App.Services.GetService<IToastService>()?.Success("Backup folder updated.");
+    }
+
+    [RelayCommand]
+    private async Task ResetBackupFolderAsync()
+    {
+        var s = await _settingsService.GetAsync();
+        s.CustomBackupFolder = null;
+        await _settingsService.SaveAsync(s);
+        RefreshBackupFolderDisplay(null);
+        StatusMessage = "Backup folder reset to default AppData location.";
+    }
+
+    [RelayCommand]
+    private async Task ToggleEncryptionAsync()
+    {
+        var target = EncryptDatabaseAtRest;
+        StatusMessage = target ? "Encrypting database…" : "Decrypting database…";
+
+        var (ok, msg) = await DatabaseEncryptionManager.ConvertDatabaseEncryptionAsync(
+            App.DatabasePath,
+            App.AppDataDirectory,
+            target);
+
+        if (!ok)
+        {
+            EncryptDatabaseAtRest = DatabaseEncryptionManager.IsEncryptionEnabled(App.AppDataDirectory);
+            StatusMessage = msg;
+            App.Services.GetService<IToastService>()?.Warning(msg);
+            return;
+        }
+
+        var s = await _settingsService.GetAsync();
+        s.EncryptDatabaseAtRest = target;
+        await _settingsService.SaveAsync(s);
+        StatusMessage = msg;
+        App.Services.GetService<IToastService>()?.Success(msg);
+    }
+
+    [RelayCommand]
+    private async Task PurgeArchivedAsync()
+    {
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (!ConfirmDialog.Ask(
+                owner,
+                "Purge archived tasks",
+                "Permanently delete ALL archived tasks and their completion history?",
+                "Active tasks will not be affected. This cannot be undone.",
+                confirmLabel: "Purge archived",
+                isDestructive: true,
+                requiredPhrase: "PURGE"))
+            return;
+
+        var removed = await _taskService.PurgeArchivedTasksAsync();
+        StatusMessage = $"Purged {removed} archived task(s).";
+        App.Services.GetService<IToastService>()?.Info(StatusMessage);
+        AppEvents.RaiseDataChanged();
+    }
+
+    [RelayCommand]
+    private async Task WipeAllDataAsync()
+    {
+        var owner = System.Windows.Application.Current?.MainWindow;
+        if (!ConfirmDialog.Ask(
+                owner,
+                "Wipe all task data",
+                "Permanently delete ALL tasks, recurring rules, reminders, tags, and completion history?",
+                "Consider creating a JSON backup first. Categories and settings are preserved.",
+                confirmLabel: "Wipe everything",
+                isDestructive: true,
+                requiredPhrase: "WIPE ALL"))
+            return;
+
+        await _taskService.WipeAllTaskDataAsync();
+        StatusMessage = "All task data wiped.";
+        App.Services.GetService<IToastService>()?.Warning("All task data wiped.");
+        AppEvents.RaiseDataChanged();
+    }
+
     [RelayCommand]
     private async Task ExportJsonAsync()
     {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export TaskDash JSON",
+            Filter = "TaskDash JSON (*.json)|*.json",
+            InitialDirectory = _exportService.GetDefaultExportFolder(),
+            FileName = $"taskdash-export-{DateTime.Now:yyyyMMdd-HHmmss}.json"
+        };
+        if (dlg.ShowDialog() != true) return;
+
         try
         {
             StatusMessage = "Exporting JSON…";
-            var path = await _exportService.ExportJsonAsync();
+            var path = await _exportService.ExportJsonAsync(dlg.FileName);
             StatusMessage = $"Saved: {path}";
+            App.Services.GetService<IToastService>()?.Success("JSON exported.");
         }
         catch (Exception ex) { StatusMessage = "Export failed: " + ex.Message; }
     }
@@ -209,11 +366,21 @@ public partial class SettingsViewModel : ViewModelBase
     [RelayCommand]
     private async Task ExportCsvAsync()
     {
+        var dlg = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export TaskDash CSV",
+            Filter = "CSV (*.csv)|*.csv",
+            InitialDirectory = _exportService.GetDefaultExportFolder(),
+            FileName = $"taskdash-export-{DateTime.Now:yyyyMMdd-HHmmss}.csv"
+        };
+        if (dlg.ShowDialog() != true) return;
+
         try
         {
             StatusMessage = "Exporting CSV…";
-            var path = await _exportService.ExportCsvAsync();
+            var path = await _exportService.ExportCsvAsync(dlg.FileName);
             StatusMessage = $"Saved: {path}";
+            App.Services.GetService<IToastService>()?.Success("CSV exported.");
         }
         catch (Exception ex) { StatusMessage = "Export failed: " + ex.Message; }
     }
@@ -248,6 +415,65 @@ public partial class SettingsViewModel : ViewModelBase
             AppEvents.RaiseDataChanged();
         }
         catch (Exception ex) { StatusMessage = "Import failed: " + ex.Message; }
+    }
+
+    [RelayCommand]
+    private async Task ImportIcsAsync()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "iCalendar (*.ics)|*.ics|All files (*.*)|*.*",
+            Title = "Import offline .ics calendar file"
+        };
+        if (dlg.ShowDialog() != true) return;
+
+        try
+        {
+            var preview = await _icsService.PreviewAsync(dlg.FileName);
+            if (preview.EventCount == 0)
+            {
+                StatusMessage = "No events or tasks found in this .ics file.";
+                return;
+            }
+
+            var sample = preview.SampleTitles.Count > 0
+                ? "Sample: " + string.Join(", ", preview.SampleTitles.Take(3))
+                : null;
+            if (!ConfirmDialog.Ask(
+                    System.Windows.Application.Current?.MainWindow,
+                    "Import .ics file",
+                    $"Import {preview.EventCount} item(s) from {Path.GetFileName(dlg.FileName)} into General?",
+                    sample,
+                    confirmLabel: "Import"))
+                return;
+
+            StatusMessage = "Importing .ics…";
+            var res = await _icsService.ImportAsync(dlg.FileName, categoryId: null);
+            StatusMessage = res.Message;
+            App.Services.GetService<IToastService>()?.Success(res.Message);
+            AppEvents.RaiseDataChanged();
+        }
+        catch (Exception ex) { StatusMessage = "ICS import failed: " + ex.Message; }
+    }
+
+    [RelayCommand]
+    private void OpenPluginsFolder()
+    {
+        Directory.CreateDirectory(PluginHost.PluginsRoot);
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+        {
+            FileName = PluginHost.PluginsRoot,
+            UseShellExecute = true
+        });
+    }
+
+    [RelayCommand]
+    private void OpenAppGuide()
+    {
+        new OnboardingWindow(isReplay: true)
+        {
+            Owner = System.Windows.Application.Current?.MainWindow
+        }.ShowDialog();
     }
 
     [RelayCommand]

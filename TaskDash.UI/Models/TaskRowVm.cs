@@ -23,11 +23,33 @@ public sealed class TaskRowVm
     public bool CanReopen { get; init; }
     public bool CanClose { get; init; }
     public bool ShowCheckbox { get; init; } = true;
+    public bool ShowDeadlineTime { get; init; }
+    public string DeadlineTimeLabel => !Deadline.HasValue ? "" :
+        Deadline.Value.Date == ScheduledDate.Date
+            ? $"Due {Deadline.Value:HH:mm}"
+            : $"Due {Deadline.Value:d MMM · HH:mm}";
+    public Visibility DeadlineTimeVisibility => (ShowDeadlineTime && Deadline.HasValue)
+        ? Visibility.Visible : Visibility.Collapsed;
+    public bool HasCategory => !string.IsNullOrWhiteSpace(CategoryName);
+    public Visibility CategoryVisibility => HasCategory ? Visibility.Visible : Visibility.Collapsed;
+    public int? EstimatedMinutes { get; init; }
+    public int? ActualMinutes { get; init; }
+    public string EstimatedLabel => (EstimatedMinutes, ActualMinutes) switch
+    {
+        (> 0, > 0) => $"{ActualMinutes}/{EstimatedMinutes}m",
+        (> 0, _) => $"{EstimatedMinutes}m",
+        (_, > 0) => $"{ActualMinutes}m logged",
+        _ => ""
+    };
+    public Visibility EstimatedVisibility => (EstimatedMinutes is > 0 || ActualMinutes is > 0)
+        ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility PriorityBadgeVisibility => Priority is Priority.High or Priority.Critical
+        ? Visibility.Visible : Visibility.Collapsed;
     public TextDecorationCollection? Strike => IsCompleted ? TextDecorations.Strikethrough : null;
     public Brush StatusBrush { get; init; } = Brushes.Transparent;
     public Brush PriorityBrush { get; init; } = Brushes.Transparent;
 
-    public static TaskRowVm FromInstance(TaskInstance i, bool showCheckbox = true)
+    public static TaskRowVm FromInstance(TaskInstance i, bool showCheckbox = true, bool showDeadlineTime = false)
     {
         var completed = i.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate;
         var overdue = i.Status == CompletionStatus.Overdue
@@ -45,6 +67,8 @@ public sealed class TaskRowVm
             Priority = priority,
             PriorityLabel = priority.ToString(),
             PriorityBrush = PriorityToBrush(priority),
+            EstimatedMinutes = i.Task?.EstimatedMinutes,
+            ActualMinutes = i.ActualMinutes,
             StatusBrush = StatusToBrush(completed, overdue, dueToday),
             ScheduledDate = i.ScheduledDate.Date,
             Deadline = i.Task?.Deadline,
@@ -56,7 +80,8 @@ public sealed class TaskRowVm
             CanReopen = completed || i.Status == CompletionStatus.Skipped,
             CanClose = !completed && i.Status != CompletionStatus.Skipped
                        && (overdue || dueToday || i.ScheduledDate.Date <= DateTime.Today),
-            ShowCheckbox = showCheckbox
+            ShowCheckbox = showCheckbox,
+            ShowDeadlineTime = showDeadlineTime
         };
     }
 
@@ -79,6 +104,7 @@ public sealed class TaskRowVm
             Priority = t.Priority,
             PriorityLabel = t.Priority.ToString(),
             PriorityBrush = PriorityToBrush(t.Priority),
+            EstimatedMinutes = t.EstimatedMinutes,
             StatusBrush = StatusToBrush(completed, overdue, dueToday),
             ScheduledDate = date,
             Deadline = t.Deadline,
@@ -112,6 +138,19 @@ public sealed class TaskRowVm
         _ => "Open"
     };
 
+    private static readonly SolidColorBrush FallbackSuccessBrush = FrozenRgb(0x22, 0xC5, 0x5E);
+    private static readonly SolidColorBrush FallbackDangerBrush = FrozenRgb(0xEF, 0x44, 0x44);
+    private static readonly SolidColorBrush FallbackWarningBrush = FrozenRgb(0xF5, 0x9E, 0x0B);
+    private static readonly SolidColorBrush FallbackSecondaryBrush = FrozenRgb(0x63, 0x66, 0xF1);
+    private static readonly SolidColorBrush FallbackLowBrush = FrozenRgb(0x8B, 0x8B, 0x96);
+
+    private static SolidColorBrush FrozenRgb(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
     private static Brush StatusToBrush(bool completed, bool overdue, bool dueToday)
     {
         try
@@ -127,18 +166,18 @@ public sealed class TaskRowVm
         }
         catch { }
 
-        if (completed) return new SolidColorBrush(Color.FromRgb(0x22, 0xC5, 0x5E));
-        if (overdue) return new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44));
-        if (dueToday) return new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B));
-        return new SolidColorBrush(Color.FromRgb(0x63, 0x66, 0xF1));
+        if (completed) return FallbackSuccessBrush;
+        if (overdue) return FallbackDangerBrush;
+        if (dueToday) return FallbackWarningBrush;
+        return FallbackSecondaryBrush;
     }
 
     private static Brush PriorityToBrush(Priority p) => p switch
     {
-        Priority.Critical => new SolidColorBrush(Color.FromRgb(0xEF, 0x44, 0x44)),
-        Priority.High => new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B)),
-        Priority.Normal => new SolidColorBrush(Color.FromRgb(0x63, 0x66, 0xF1)),
-        Priority.Low => new SolidColorBrush(Color.FromRgb(0x8B, 0x8B, 0x96)),
-        _ => new SolidColorBrush(Color.FromRgb(0x8B, 0x8B, 0x96))
+        Priority.Critical => FallbackDangerBrush,
+        Priority.High => FallbackWarningBrush,
+        Priority.Normal => FallbackSecondaryBrush,
+        Priority.Low => FallbackLowBrush,
+        _ => FallbackLowBrush
     };
 }

@@ -28,6 +28,13 @@ public static class TaskWriteValidator
                 errors.Add("Recurrence type is required for custom recurring tasks.");
             if (request.RecurrenceInterval < 1)
                 errors.Add("Recurrence interval must be at least 1.");
+            if (request.RecurrenceType == RecurrenceType.Weekly
+                && string.IsNullOrWhiteSpace(request.DaysOfWeek))
+                errors.Add("Select at least one weekday for weekly recurrence.");
+            if (request.RecurrenceType == RecurrenceType.Monthly
+                && request.MonthlyMode == MonthlyRecurrenceMode.DayOfMonth
+                && request.DayOfMonth is < 1 or > 31)
+                errors.Add("Day of month must be between 1 and 31.");
         }
 
         if (request.Deadline.HasValue && request.StartDate.HasValue
@@ -75,9 +82,27 @@ public static class TaskWriteValidator
                 task.Recurrence.Interval = Math.Max(1, request.RecurrenceInterval);
                 task.Recurrence.DaysOfWeek = request.DaysOfWeek;
                 task.Recurrence.DayOfMonth = request.DayOfMonth;
+                task.Recurrence.MonthlyMode = request.MonthlyMode;
+                task.Recurrence.Weekday = request.Weekday;
                 task.Recurrence.EndDate = request.RecurrenceEndDate;
                 task.Recurrence.MaxOccurrences = request.MaxOccurrences;
             }
+        }
+        else
+        {
+            task.Recurrence = null;
+        }
+
+        task.Reminders ??= new List<Reminder>();
+        task.Reminders.Clear();
+        if (request.ReminderEnabled)
+        {
+            task.Reminders.Add(new Reminder
+            {
+                TaskId = task.Id,
+                OffsetBeforeDeadline = TimeSpan.FromMinutes(Math.Max(0, request.ReminderOffsetMinutes)),
+                IsEnabled = true
+            });
         }
     }
 }

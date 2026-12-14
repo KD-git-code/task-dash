@@ -77,13 +77,19 @@ public class SettingsService : ISettingsService
             existing.WindowMaximized = settings.WindowMaximized;
             existing.TasksFilterJson = settings.TasksFilterJson;
             existing.RestoreHotkey = settings.RestoreHotkey ?? "Ctrl+Shift+T";
+            existing.CustomBackupFolder = string.IsNullOrWhiteSpace(settings.CustomBackupFolder)
+                ? null : settings.CustomBackupFolder.Trim();
+            existing.EncryptDatabaseAtRest = settings.EncryptDatabaseAtRest;
+            existing.CarryIncompleteDailyToToday = settings.CarryIncompleteDailyToToday;
+            existing.StartWithWindows = settings.StartWithWindows;
+            existing.KeepRunningInTrayOnClose = settings.KeepRunningInTrayOnClose;
+            existing.HasCompletedOnboarding = settings.HasCompletedOnboarding;
         }
         await db.SaveChangesAsync();
     }
 
     public async Task<bool> AreNotificationsSuppressedAsync(DateTime? now = null)
     {
-        await using var db = CreateDb();
         var s = await GetAsync();
         if (!s.NotificationsEnabled) return true;
         if (!s.QuietHoursEnabled) return false;

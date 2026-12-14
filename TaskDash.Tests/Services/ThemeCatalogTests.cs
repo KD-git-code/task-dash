@@ -19,11 +19,16 @@ public class ThemeCatalogTests
     }
 
     [Fact]
-    public void SoftDawn_IsLight_OthersAreDark()
+    public void LightThemes_AreMarkedLight_OthersAreDark()
     {
-        Assert.True(ThemeCatalog.Get("soft-dawn")!.IsLight);
-        foreach (var t in ThemeCatalog.BuiltIn.Where(x => x.Id != "soft-dawn"))
-            Assert.False(t.IsLight);
+        var expectedLight = new HashSet<string> { "soft-dawn", "paper-ink", "matcha-sage" };
+        foreach (var t in ThemeCatalog.BuiltIn)
+        {
+            if (expectedLight.Contains(t.Id))
+                Assert.True(t.IsLight, $"{t.Id} should be light");
+            else
+                Assert.False(t.IsLight, $"{t.Id} should be dark");
+        }
     }
 
     [Fact]
@@ -46,6 +51,10 @@ public class ThemeCatalogTests
     [InlineData("arctic-glow")]
     [InlineData("soft-dawn")]
     [InlineData("high-contrast")]
+    [InlineData("nordic-slate")]
+    [InlineData("obsidian-violet")]
+    [InlineData("paper-ink")]
+    [InlineData("matcha-sage")]
     public void Definitions_HaveValidHexTriad(string id)
     {
         var d = ThemeCatalog.Get(id);

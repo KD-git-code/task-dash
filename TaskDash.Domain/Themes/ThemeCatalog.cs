@@ -49,39 +49,37 @@ public static class ThemeCatalog
         {
             Id = "ocean-depth",
             DisplayName = "Ocean Depth",
-            Description = "Near-black navy with cyan secondary and vivid orange accent",
-            BaseHex = "#04141E",
-            SecondaryHex = "#64DBE8",
-            AccentHex = "#FF6D04",
+            Description = "Deep pelagic navy with coastal cyan secondary and warm coral-orange accent",
+            BaseHex = "#101E28",
+            SecondaryHex = "#5CC8D7",
+            AccentHex = "#E8844A",
             IsLight = false,
-            // Cyan secondary is very bright → dark label; orange accent stays white
-            OnSecondaryTextHex = "#0A1A1E",
-            OnAccentTextHex = "#FFFFFF"
+            OnSecondaryTextHex = "#0B1922",
+            OnAccentTextHex = "#1B110A"
         },
         new ThemeInfo
         {
             Id = "forest-mist",
             DisplayName = "Forest Mist",
-            Description = "Deep forest with mint secondary and emerald accent",
-            BaseHex = "#04190E",
-            SecondaryHex = "#C5FFDC",
-            AccentHex = "#00CD77",
+            Description = "Deep pine charcoal with misty sage-mint secondary and calm emerald accent",
+            BaseHex = "#111F18",
+            SecondaryHex = "#7DD3A8",
+            AccentHex = "#34B37A",
             IsLight = false,
-            // Mint + emerald are both light enough that white labels wash out
-            OnSecondaryTextHex = "#0A1F14",
-            OnAccentTextHex = "#0A1F14"
+            OnSecondaryTextHex = "#0B1B13",
+            OnAccentTextHex = "#081911"
         },
         new ThemeInfo
         {
             Id = "warm-earth",
             DisplayName = "Warm Earth",
-            Description = "Warm brown base with soft cream secondary and olive accent",
-            BaseHex = "#3B2A22",
-            SecondaryHex = "#FFE1CB",
-            AccentHex = "#888153",
+            Description = "Espresso umber base with warm sand secondary and earthy ochre-gold accent",
+            BaseHex = "#261E1A",
+            SecondaryHex = "#E5C1A1",
+            AccentHex = "#C29B54",
             IsLight = false,
-            OnSecondaryTextHex = "#2A1C14",
-            OnAccentTextHex = "#FFFFFF"
+            OnSecondaryTextHex = "#211712",
+            OnAccentTextHex = "#1E160C"
         },
         new ThemeInfo
         {
@@ -120,6 +118,54 @@ public static class ThemeCatalog
             IsLight = false,
             OnSecondaryTextHex = "#000000",
             OnAccentTextHex = "#000000"
+        },
+        new ThemeInfo
+        {
+            Id = "nordic-slate",
+            DisplayName = "Nordic Slate",
+            Description = "Calm dimmed slate with frost blue interaction and coral-amber accent",
+            BaseHex = "#1C2128",
+            SecondaryHex = "#6CB6FF",
+            AccentHex = "#F0883E",
+            IsLight = false,
+            OnSecondaryTextHex = "#0D1520",
+            OnAccentTextHex = "#1A120B"
+        },
+        new ThemeInfo
+        {
+            Id = "obsidian-violet",
+            DisplayName = "Obsidian Violet",
+            Description = "Deep graphite with soft lavender interaction and crisp teal accent",
+            BaseHex = "#16161A",
+            SecondaryHex = "#A78BFA",
+            AccentHex = "#2DD4BF",
+            IsLight = false,
+            OnSecondaryTextHex = "#141022",
+            OnAccentTextHex = "#0A1E1B"
+        },
+        new ThemeInfo
+        {
+            Id = "paper-ink",
+            DisplayName = "Paper & Ink",
+            Description = "Warm editorial off-white with slate blue and terracotta accent",
+            BaseHex = "#FBF9F5",
+            SecondaryHex = "#3B6EA5",
+            AccentHex = "#D95D39",
+            IsLight = true,
+            OnSecondaryTextHex = "#FFFFFF",
+            OnAccentTextHex = "#FFFFFF"
+        },
+        new ThemeInfo
+        {
+            Id = "matcha-sage",
+            DisplayName = "Matcha Sage",
+            Description = "Soft botanical light grey-green with eucalyptus and warm ochre",
+            BaseHex = "#F3F6F2",
+            SecondaryHex = "#2F6F5E",
+            AccentHex = "#C87D28",
+            IsLight = true,
+            OnSecondaryTextHex = "#FFFFFF",
+            OnAccentTextHex = "#FFFFFF"
         }
     };
 

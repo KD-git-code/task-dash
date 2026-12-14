@@ -49,18 +49,44 @@ public partial class TaskRowControl : UserControl
     public event Action<TaskRowVm>? CompleteRequested;
     public event Action<TaskRowVm>? UncompleteRequested;
     public event Action<TaskRowVm>? EditRequested;
+    public event Action<TaskRowVm>? FocusRequested;
+    public event Action<TaskRowVm>? InspectRequested;
     public event Action<TaskRowVm>? CloseRequested;
     public event Action<TaskRowVm>? ReopenRequested;
     public event Action<TaskRowVm>? ArchiveRequested;
     public event Action<TaskRowVm>? DeleteRequested;
+
+    public void SetSelected(bool selected)
+    {
+        if (RowBorder == null) return;
+        if (selected)
+        {
+            RowBorder.SetResourceReference(Border.BorderBrushProperty, "Theme.Accent");
+            RowBorder.BorderThickness = new Thickness(1.5);
+        }
+        else
+        {
+            RowBorder.ClearValue(Border.BorderBrushProperty);
+            RowBorder.ClearValue(Border.BorderThicknessProperty);
+        }
+    }
 
     public TaskRowControl()
     {
         InitializeComponent();
     }
 
-    private void Row_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e) => HoverActions.Opacity = 1;
-    private void Row_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e) => HoverActions.Opacity = 0;
+    private void Row_MouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        HoverActions.IsHitTestVisible = true;
+        HoverActions.Opacity = 1;
+    }
+
+    private void Row_MouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+    {
+        HoverActions.Opacity = 0;
+        HoverActions.IsHitTestVisible = false;
+    }
 
     private void Done_Checked(object sender, RoutedEventArgs e)
     {
@@ -88,6 +114,8 @@ public partial class TaskRowControl : UserControl
     private void AnimateStatusStripToSuccess()
     {
         if (StatusStrip == null) return;
+        var motion = App.Services.GetService<TaskDash.UI.Motion.IMotionService>();
+        if (motion is { EffectiveEnabled: false }) return;
         var to = System.Windows.Media.Color.FromRgb(0x22, 0xC5, 0x5E);
         try
         {
@@ -123,6 +151,24 @@ public partial class TaskRowControl : UserControl
         if (Vm != null) EditRequested?.Invoke(Vm);
     }
 
+    private void Focus_Click(object sender, RoutedEventArgs e)
+    {
+        if (Vm != null) FocusRequested?.Invoke(Vm);
+    }
+
+    private void Row_MouseLeftButtonUp(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.Handled || Vm == null) return;
+        // Ignore clicks originating from buttons or checkbox
+        var src = e.OriginalSource as DependencyObject;
+        while (src != null && src != RowBorder)
+        {
+            if (src is Button or CheckBox) return;
+            src = VisualTreeHelper.GetParent(src);
+        }
+        InspectRequested?.Invoke(Vm);
+    }
+
     private void More_Click(object sender, RoutedEventArgs e)
     {
         if (Vm == null) return;
@@ -136,7 +182,12 @@ public partial class TaskRowControl : UserControl
 
         if (MenuMode == TaskRowMenuMode.Stream)
         {
+            if (!Vm.IsCompleted && Vm.InstanceId != Guid.Empty)
+                Add("Start focus", () => FocusRequested?.Invoke(Vm));
+            Add("Inspect", () => InspectRequested?.Invoke(Vm));
             Add("Edit", () => EditRequested?.Invoke(Vm));
+            menu.Items.Add(new Separator());
+            Add("Archive task", () => ArchiveRequested?.Invoke(Vm));
             Add("Delete task", () => DeleteRequested?.Invoke(Vm));
         }
         else
