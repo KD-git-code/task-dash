@@ -62,14 +62,29 @@ public partial class TaskInspectorControl : UserControl
 
         var prereqs = await _tasks.GetPrerequisitesAsync(task.Id);
         var blocked = await _tasks.IsBlockedAsync(task.Id);
+        BlockedChipsPanel.Children.Clear();
         if (blocked && prereqs.Count > 0)
         {
-            BlockedText.Text = "Blocked by: " + string.Join(", ", prereqs.Select(p => p.Title));
+            foreach (var p in prereqs)
+                BlockedChipsPanel.Children.Add(BuildTaskJumpChip(p));
             BlockedBanner.Visibility = Visibility.Visible;
         }
         else
         {
             BlockedBanner.Visibility = Visibility.Collapsed;
+        }
+
+        var dependents = await _tasks.GetDependentsAsync(task.Id);
+        UnblocksChipsPanel.Children.Clear();
+        if (dependents.Count > 0)
+        {
+            foreach (var d in dependents)
+                UnblocksChipsPanel.Children.Add(BuildTaskJumpChip(d));
+            UnblocksBanner.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            UnblocksBanner.Visibility = Visibility.Collapsed;
         }
 
         var inst = instanceId != Guid.Empty
@@ -80,6 +95,22 @@ public partial class TaskInspectorControl : UserControl
             _instanceId = inst.Id;
 
         var schedDate = inst?.ScheduledDate ?? task.Deadline ?? task.StartDate;
+        var isDone = inst?.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate;
+        var overdueDays = (!isDone && schedDate.HasValue && schedDate.Value.Date < DateTime.Today)
+            ? (DateTime.Today - schedDate.Value.Date).Days : 0;
+        if (!isDone && !task.IsArchived && (task.DeferredCount >= 3 || overdueDays >= 7))
+        {
+            AgingText.Text = task.DeferredCount >= 3
+                ? $"Deferred {task.DeferredCount}× — consider breaking this into smaller checklist steps, rescheduling, or archiving."
+                : $"Overdue for {overdueDays} days — consider breaking it down, rescheduling, or archiving.";
+            AgingBanner.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            AgingBanner.Visibility = Visibility.Collapsed;
+        }
+
+        await RenderSubtasksAsync(task.Id);
         ScheduleText.Text = schedDate.HasValue
             ? $"Scheduled: {schedDate.Value:ddd, d MMM yyyy}" + (task.Deadline.HasValue ? $" · {task.Deadline.Value:HH:mm}" : "")
             : "Unscheduled";
@@ -109,8 +140,14 @@ public partial class TaskInspectorControl : UserControl
             InspectorFocusTimeText.Text = $"{(int)rem.TotalMinutes:00}:{rem.Seconds:00}";
             InspectorFocusProgress.Value = _focusTimer.ProgressFraction;
             InspectorFocusPauseBtn.Content = _focusTimer.IsPaused ? "▶ Resume" : "⏸ Pause";
-            InspectorFocusStatusText.Text = _focusTimer.IsPaused ? "Paused" : "Editing locked";
-            FocusBtn.Content = "Focusing…";
+            InspectorFocusPhaseLabel.Text = _focusTimer.IsBreak
+                ? $"BREAK · Block #{_focusTimer.CompletedPomodoros}"
+                : (_focusTimer.PomodoroEnabled ? $"POMODORO #{_focusTimer.CompletedPomodoros + 1}" : "FOCUSING");
+            InspectorFocusStatusText.Text = _focusTimer.IsBreak
+                ? "Take a breather"
+                : (_focusTimer.IsPaused ? "Paused" : "Editing locked");
+            InspectorSkipBreakBtn.Visibility = _focusTimer.IsBreak ? Visibility.Visible : Visibility.Collapsed;
+            FocusBtn.Content = _focusTimer.IsBreak ? "On Break…" : "Focusing…";
             FocusBtn.IsEnabled = false;
             SetEditingEnabled(false);
         }
@@ -130,9 +167,119 @@ public partial class TaskInspectorControl : UserControl
         RescheduleGrid.IsEnabled = enabled;
         LogMinutesPanel.IsEnabled = enabled;
         SaveNotesBtn.IsEnabled = enabled;
+        ChecklistCard.IsEnabled = enabled;
         NotesBox.IsReadOnly = !enabled;
         NotesBox.Opacity = enabled ? 1.0 : 0.65;
         CloseBtn.IsEnabled = enabled;
+    }
+
+    private void InspectorSkipBreak_Click(object sender, RoutedEventArgs e) => _focusTimer?.SkipBreakAndStartNextBlock();
+
+    private Button BuildTaskJumpChip(TaskItem target)
+    {
+        var btn = new Button
+        {
+            Content = "↗ " + target.Title,
+            Style = (Style)FindResource("BtnSubtle"),
+            Padding = new Thickness(8, 3, 8, 3),
+            FontSize = 11.5,
+            Margin = new Thickness(0, 0, 6, 4),
+            ToolTip = $"Open \"{target.Title}\" in Task Inspector"
+        };
+        btn.Click += (_, _) =>
+        {
+            if (Window.GetWindow(this) is MainWindow mw)
+                mw.OpenInspector(target.Id, Guid.Empty);
+        };
+        return btn;
+    }
+
+    private async Task RenderSubtasksAsync(Guid taskId)
+    {
+        var subs = await _tasks.GetSubtasksAsync(taskId);
+        SubtasksPanel.Children.Clear();
+        var done = subs.Count(s => s.IsCompleted);
+        ChecklistCountText.Text = subs.Count == 0 ? "No steps yet" : $"{done} / {subs.Count}";
+        ChecklistProgress.Visibility = subs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ChecklistProgress.Value = subs.Count == 0 ? 0 : (double)done / subs.Count;
+
+        foreach (var sub in subs)
+        {
+            var id = sub.Id;
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var cb = new CheckBox
+            {
+                IsChecked = sub.IsCompleted,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            cb.Click += async (_, _) =>
+            {
+                await _tasks.ToggleSubtaskAsync(id);
+                await RenderSubtasksAsync(taskId);
+                AppEvents.RaiseDataChanged();
+            };
+            Grid.SetColumn(cb, 0);
+            row.Children.Add(cb);
+
+            var tb = new TextBlock
+            {
+                Text = sub.Title,
+                FontSize = 12.5,
+                TextWrapping = TextWrapping.Wrap,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextDecorations = sub.IsCompleted ? TextDecorations.Strikethrough : null
+            };
+            tb.SetResourceReference(TextBlock.ForegroundProperty, sub.IsCompleted ? "Theme.TextMuted" : "Theme.TextPrimary");
+            Grid.SetColumn(tb, 1);
+            row.Children.Add(tb);
+
+            var del = new Button
+            {
+                Content = "✕",
+                Style = (Style)FindResource("BtnGhost"),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(6, 2, 6, 2),
+                FontSize = 10.5,
+                ToolTip = "Delete step"
+            };
+            del.Click += async (_, _) =>
+            {
+                await _tasks.DeleteSubtaskAsync(id);
+                await RenderSubtasksAsync(taskId);
+                AppEvents.RaiseDataChanged();
+            };
+            Grid.SetColumn(del, 2);
+            row.Children.Add(del);
+
+            SubtasksPanel.Children.Add(row);
+        }
+    }
+
+    private async void AddSubtask_Click(object sender, RoutedEventArgs e) => await AddSubtaskCoreAsync();
+
+    private async void NewSubtaskBox_KeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter)
+        {
+            e.Handled = true;
+            await AddSubtaskCoreAsync();
+        }
+    }
+
+    private async Task AddSubtaskCoreAsync()
+    {
+        if (_currentTask == null) return;
+        var title = NewSubtaskBox.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(title)) return;
+        NewSubtaskBox.Text = "";
+        await _tasks.AddSubtaskAsync(_currentTask.Id, title);
+        await RenderSubtasksAsync(_currentTask.Id);
+        AppEvents.RaiseDataChanged();
     }
 
     private void InspectorFocusPause_Click(object sender, RoutedEventArgs e) => _focusTimer?.TogglePause();

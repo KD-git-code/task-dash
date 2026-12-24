@@ -11,8 +11,13 @@ namespace TaskDash.UI.Services;
 /// </summary>
 public sealed class SingleInstanceGuard : IDisposable
 {
+#if DEBUG
+    private const string MutexName = @"Local\TaskDash.SingleInstance.Mutex.v1.Debug";
+    private const string PipeName = "TaskDash.SingleInstance.Pipe.v1.Debug";
+#else
     private const string MutexName = @"Local\TaskDash.SingleInstance.Mutex.v1";
     private const string PipeName = "TaskDash.SingleInstance.Pipe.v1";
+#endif
 
     private Mutex? _mutex;
     private CancellationTokenSource? _cts;

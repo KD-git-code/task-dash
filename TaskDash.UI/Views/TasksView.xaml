@@ -70,6 +70,20 @@
                             </Border>
                             <TextBlock Text="{Binding TypeLabel}" FontSize="11.5" Margin="0,0,10,0"
                                        Foreground="{DynamicResource Theme.TextMuted}" VerticalAlignment="Center"/>
+                            <Border Visibility="{Binding SubtaskVisibility}"
+                                    Background="{DynamicResource Theme.SurfaceSunken}"
+                                    BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                                    CornerRadius="5" Padding="6,1" Margin="0,0,8,0">
+                                <TextBlock Text="{Binding SubtaskLabel}" FontSize="10.5"
+                                           Foreground="{DynamicResource Theme.TextSecondary}"/>
+                            </Border>
+                            <Border Visibility="{Binding AgingVisibility}"
+                                    Background="{DynamicResource Theme.SurfaceSunken}"
+                                    BorderBrush="{DynamicResource Theme.Warning}" BorderThickness="1"
+                                    CornerRadius="5" Padding="6,1" Margin="0,0,8,0">
+                                <TextBlock Text="{Binding AgingLabel}" FontSize="10.5"
+                                           Foreground="{DynamicResource Theme.Warning}"/>
+                            </Border>
                             <TextBlock Text="{Binding StatusLabel}" FontSize="11.5"
                                        Foreground="{DynamicResource Theme.TextMuted}" VerticalAlignment="Center"/>
                         </StackPanel>
@@ -218,9 +232,23 @@
                                            Foreground="{DynamicResource Theme.TextMuted}"/>
                             </Border>
                             <Border Background="{DynamicResource Theme.SurfaceSunken}"
-                                    CornerRadius="5" Padding="6,2" Margin="0,0,0,4">
+                                    CornerRadius="5" Padding="6,2" Margin="0,0,6,4">
                                 <TextBlock Text="{Binding StatusLabel}" FontSize="10.5"
                                            Foreground="{DynamicResource Theme.TextMuted}"/>
+                            </Border>
+                            <Border Visibility="{Binding SubtaskVisibility}"
+                                    Background="{DynamicResource Theme.SurfaceSunken}"
+                                    BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                                    CornerRadius="5" Padding="6,2" Margin="0,0,6,4">
+                                <TextBlock Text="{Binding SubtaskLabel}" FontSize="10.5"
+                                           Foreground="{DynamicResource Theme.TextSecondary}"/>
+                            </Border>
+                            <Border Visibility="{Binding AgingVisibility}"
+                                    Background="{DynamicResource Theme.SurfaceSunken}"
+                                    BorderBrush="{DynamicResource Theme.Warning}" BorderThickness="1"
+                                    CornerRadius="5" Padding="6,2" Margin="0,0,0,4">
+                                <TextBlock Text="{Binding AgingLabel}" FontSize="10.5"
+                                           Foreground="{DynamicResource Theme.Warning}"/>
                             </Border>
                         </WrapPanel>
                     </StackPanel>
@@ -306,8 +334,12 @@
                         Margin="0,0,10,8" Padding="10,5" FontSize="12" Height="28"
                         VerticalAlignment="Bottom" ToolTip="Toggle ascending / descending sort"
                         Click="SortDir_Click"/>
-                <Button Content="Clear" Style="{StaticResource BtnGhost}" Margin="0,0,12,8"
+                <Button Content="Clear" Style="{StaticResource BtnGhost}" Margin="0,0,8,8"
                         Height="28" Padding="10,4" VerticalAlignment="Bottom" Click="ClearFilters_Click"/>
+                <Button Content="+ Save view" Style="{StaticResource BtnSubtle}" Margin="0,0,12,8"
+                        Height="28" Padding="10,4" FontSize="11.5" VerticalAlignment="Bottom"
+                        ToolTip="Save current filter &amp; sort as a one-click Smart View"
+                        Click="ToggleSaveView_Click"/>
 
                 <!-- View mode toggle (List / Cards) -->
                 <StackPanel Margin="0,0,0,8" VerticalAlignment="Bottom">
@@ -329,6 +361,26 @@
                 </StackPanel>
             </WrapPanel>
         </Border>
+
+        <!-- Inline Save Smart View prompt (hidden unless + Save view clicked) -->
+        <Border x:Name="SaveViewPanel" DockPanel.Dock="Top" Visibility="Collapsed"
+                Background="{DynamicResource Theme.SurfaceElevated}"
+                BorderBrush="{DynamicResource Theme.Accent}" BorderThickness="1"
+                CornerRadius="10" Padding="12,8" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="Smart view name:" FontSize="12" FontWeight="Medium"
+                           Foreground="{DynamicResource Theme.TextSecondary}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox x:Name="SaveViewNameBox" Width="210" Height="28" Padding="8,0"
+                         VerticalContentAlignment="Center" KeyDown="SaveViewNameBox_KeyDown"/>
+                <Button Content="Save" Style="{StaticResource BtnPrimary}" Height="28" Padding="12,0"
+                        FontSize="12" Margin="8,0,6,0" Click="ConfirmSaveView_Click"/>
+                <Button Content="Cancel" Style="{StaticResource BtnGhost}" Height="28" Padding="10,0"
+                        FontSize="12" Click="CancelSaveView_Click"/>
+            </StackPanel>
+        </Border>
+
+        <!-- Saved Smart Views bar -->
+        <WrapPanel x:Name="SavedViewsBar" DockPanel.Dock="Top" Visibility="Collapsed" Margin="0,0,0,10"/>
 
         <ScrollViewer x:Name="TasksScroll" VerticalScrollBarVisibility="Auto">
             <StackPanel>

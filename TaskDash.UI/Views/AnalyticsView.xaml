@@ -58,38 +58,47 @@
             <!-- Charts container -->
             <StackPanel x:Name="ChartsContainer">
                 <!-- KPI row -->
-                <UniformGrid Columns="4" Margin="0,0,0,14">
-                    <Border Style="{StaticResource Card}" Margin="0,0,8,0" Padding="16">
+                <UniformGrid Columns="5" Margin="0,0,0,14">
+                    <Border Style="{StaticResource Card}" Margin="0,0,6,0" Padding="14">
                         <StackPanel>
                             <TextBlock Text="Completed" Style="{StaticResource Text.Meta}"/>
-                            <TextBlock x:Name="KpiCompleted" FontSize="26" FontWeight="SemiBold"
+                            <TextBlock x:Name="KpiCompleted" FontSize="24" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Theme.TextPrimary}" Margin="0,4,0,0"/>
                             <TextBlock x:Name="KpiDelta" Style="{StaticResource Text.Meta}" FontSize="11" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}" Margin="4,0" Padding="16">
+                    <Border Style="{StaticResource Card}" Margin="3,0" Padding="14">
                         <StackPanel>
                             <TextBlock Text="Completion rate" Style="{StaticResource Text.Meta}"/>
-                            <TextBlock x:Name="KpiRate" FontSize="26" FontWeight="SemiBold"
+                            <TextBlock x:Name="KpiRate" FontSize="24" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Theme.TextPrimary}" Margin="0,4,0,0"/>
                             <TextBlock x:Name="KpiPrevRate" Style="{StaticResource Text.Meta}" FontSize="11" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}" Margin="4,0" Padding="16">
+                    <Border Style="{StaticResource Card}" Margin="3,0" Padding="14">
                         <StackPanel>
                             <TextBlock Text="Daily average" Style="{StaticResource Text.Meta}"/>
-                            <TextBlock x:Name="KpiDailyAvg" FontSize="26" FontWeight="SemiBold"
+                            <TextBlock x:Name="KpiDailyAvg" FontSize="24" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Theme.TextPrimary}" Margin="0,4,0,0"/>
                             <TextBlock x:Name="KpiBusiest" Style="{StaticResource Text.Meta}" FontSize="11" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}" Margin="8,0,0,0" Padding="16"
+                    <Border Style="{StaticResource Card}" Margin="3,0" Padding="14"
                             ToolTip="Consecutive calendar days with at least 1 completed task (ending today or yesterday).">
                         <StackPanel>
                             <TextBlock Text="Streak" Style="{StaticResource Text.Meta}"/>
-                            <TextBlock x:Name="KpiStreak" FontSize="26" FontWeight="SemiBold"
+                            <TextBlock x:Name="KpiStreak" FontSize="24" FontWeight="SemiBold"
                                        Foreground="{DynamicResource Theme.Accent}" Margin="0,4,0,0"/>
                             <TextBlock x:Name="KpiBestStreak" Style="{StaticResource Text.Meta}" FontSize="11" Margin="0,2,0,0"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}" Margin="6,0,0,0" Padding="14"
+                            ToolTip="Total focus minutes logged over the last 30 days and estimation calibration.">
+                        <StackPanel>
+                            <TextBlock Text="Focus time" Style="{StaticResource Text.Meta}"/>
+                            <TextBlock x:Name="KpiFocusTime" FontSize="24" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Theme.Secondary}" Margin="0,4,0,0"/>
+                            <TextBlock x:Name="KpiFocusSub" Style="{StaticResource Text.Meta}" FontSize="11" Margin="0,2,0,0"/>
                         </StackPanel>
                     </Border>
                 </UniformGrid>

@@ -54,10 +54,10 @@
                           VerticalAlignment="Center" Margin="2,0,10,0"/>
                     <Grid Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock x:Name="QuickAddPlaceholder" Text="Add a task… e.g. Workout tomorrow 7am #fitness !high ~30m"
-                                   FontSize="13" Foreground="{DynamicResource Theme.TextMuted}"
-                                   VerticalAlignment="Center" Margin="4,0,0,0" IsHitTestVisible="False"/>
+                                   FontSize="13.5" Foreground="{DynamicResource Theme.TextMuted}"
+                                   VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False"/>
                         <TextBox x:Name="QuickAddBox" Background="Transparent" BorderThickness="0"
-                                 Padding="4,6" FontSize="13.5"
+                                 Padding="10,6" FontSize="13.5" VerticalContentAlignment="Center"
                                  AutomationProperties.Name="Quick add task"
                                  TextChanged="QuickAddBox_TextChanged"
                                  KeyDown="QuickAddBox_KeyDown"/>

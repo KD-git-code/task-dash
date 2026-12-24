@@ -35,11 +35,16 @@ public partial class MainWindow : Window
     private int _navVersion;
     private bool _sidebarCollapsed;
 
-    // Global hotkey
-    private const int HOTKEY_ID = 0x5464; // T D
+    // Global hotkeys
+    private const int HOTKEY_RESTORE_ID = 0x5464; // Win+Ctrl+T
+    private const int HOTKEY_QUICKADD_OEM_ID = 0x5465; // Win+Ctrl++ (main keyboard =)
+    private const int HOTKEY_QUICKADD_NUM_ID = 0x5466; // Win+Ctrl++ (numpad +)
     private const uint MOD_CONTROL = 0x0002;
-    private const uint MOD_SHIFT = 0x0004;
+    private const uint MOD_WIN = 0x0008;
     private const uint VK_T = 0x54;
+    private const uint VK_OEM_PLUS = 0xBB;
+    private const uint VK_ADD = 0x6B;
+    private QuickCaptureWindow? _quickCaptureWindow;
 
     [DllImport("user32.dll")]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -69,6 +74,11 @@ public partial class MainWindow : Window
 
         InspectorDrawer.CloseRequested += CloseInspector;
         AppEvents.DataChanged += OnGlobalDataChanged;
+        ContentRendered += (_, _) =>
+        {
+            UpdateLayout();
+            InvalidateVisual();
+        };
 
         RegisterCommands();
     }
@@ -286,12 +296,26 @@ public partial class MainWindow : Window
             if (_focusTimer is not { IsActive: true })
             {
                 FocusPill.Visibility = Visibility.Collapsed;
+                if (TaskbarInfo != null)
+                {
+                    TaskbarInfo.ProgressState = System.Windows.Shell.TaskbarItemProgressState.None;
+                    TaskbarInfo.ProgressValue = 0;
+                }
                 if (_focusVeilVisible)
                 {
                     _focusVeilVisible = false;
                     _ = HideFocusVeilsAsync();
                 }
                 return;
+            }
+
+            // Update Windows taskbar progress indicator
+            if (TaskbarInfo != null)
+            {
+                TaskbarInfo.ProgressValue = _focusTimer.ProgressFraction;
+                TaskbarInfo.ProgressState = _focusTimer.IsPaused
+                    ? System.Windows.Shell.TaskbarItemProgressState.Paused
+                    : System.Windows.Shell.TaskbarItemProgressState.Normal;
             }
 
             // Timer moves out of topbar into either CenteredFocusCard or InspectorFocusPanel
@@ -307,9 +331,15 @@ public partial class MainWindow : Window
                 CenteredFocusTitleText.Text = _focusTimer.TaskTitle;
                 CenteredFocusProgress.Value = _focusTimer.ProgressFraction;
                 CenteredFocusPauseBtn.Content = _focusTimer.IsPaused ? "▶ Resume" : "⏸ Pause";
-                CenteredFocusSubText.Text = _focusTimer.IsPaused
-                    ? "Timer paused — resume when ready."
-                    : "Stay with this one task — distraction-free.";
+                CenteredFocusPhaseText.Text = _focusTimer.IsBreak
+                    ? $"BREAK · BLOCK #{_focusTimer.CompletedPomodoros}"
+                    : (_focusTimer.PomodoroEnabled ? $"POMODORO #{_focusTimer.CompletedPomodoros + 1}" : "FOCUSING ON");
+                CenteredSkipBreakBtn.Visibility = _focusTimer.IsBreak ? Visibility.Visible : Visibility.Collapsed;
+                CenteredFocusSubText.Text = _focusTimer.IsBreak
+                    ? "Step back, stretch, and recharge before the next block."
+                    : (_focusTimer.IsPaused
+                        ? "Timer paused — resume when ready."
+                        : "Stay with this one task — distraction-free.");
             }
 
             if (!_focusVeilVisible || _focusVeilInspectorMode != fromInspector)
@@ -401,6 +431,7 @@ public partial class MainWindow : Window
     }
 
     private void FocusPause_Click(object sender, RoutedEventArgs e) => _focusTimer?.TogglePause();
+    private void FocusSkipBreak_Click(object sender, RoutedEventArgs e) => _focusTimer?.SkipBreakAndStartNextBlock();
     private async void FocusComplete_Click(object sender, RoutedEventArgs e)
     {
         if (_focusTimer != null) await _focusTimer.StopAsync(completeTask: true);
@@ -479,7 +510,7 @@ public partial class MainWindow : Window
             _ = PersistUiStateAsync();
             e.Cancel = true;
             Hide();
-            _trayIcon?.ShowBalloon("TaskDash", "Running in the tray. Press Ctrl+Shift+T to restore.");
+            _trayIcon?.ShowBalloon("TaskDash", "Running in the tray. Press Win+Ctrl+T to restore.");
             return;
         }
 
@@ -500,7 +531,11 @@ public partial class MainWindow : Window
         {
             var helper = new WindowInteropHelper(this);
             if (helper.Handle != IntPtr.Zero)
-                UnregisterHotKey(helper.Handle, HOTKEY_ID);
+            {
+                UnregisterHotKey(helper.Handle, HOTKEY_RESTORE_ID);
+                UnregisterHotKey(helper.Handle, HOTKEY_QUICKADD_OEM_ID);
+                UnregisterHotKey(helper.Handle, HOTKEY_QUICKADD_NUM_ID);
+            }
         }
         catch { }
 
@@ -669,6 +704,8 @@ public partial class MainWindow : Window
             if (_motion != null)
                 _motion.Enabled = s.AnimationsEnabled;
 
+            _focusTimer?.ConfigurePomodoro(s.PomodoroEnabled, s.PomodoroWorkMinutes, s.PomodoroBreakMinutes);
+
             ApplyPageTransitionMs(s.PageTransitionMs);
             ToastHostControl.SetPosition(s.ToastPosition);
             ApplyToastAlignment(s.ToastPosition);
@@ -781,18 +818,42 @@ public partial class MainWindow : Window
             var helper = new WindowInteropHelper(this);
             var source = HwndSource.FromHwnd(helper.EnsureHandle());
             source?.AddHook(WndProc);
-            RegisterHotKey(helper.Handle, HOTKEY_ID, MOD_CONTROL | MOD_SHIFT, VK_T);
+            RegisterHotKey(helper.Handle, HOTKEY_RESTORE_ID, MOD_WIN | MOD_CONTROL, VK_T);
+            RegisterHotKey(helper.Handle, HOTKEY_QUICKADD_OEM_ID, MOD_WIN | MOD_CONTROL, VK_OEM_PLUS);
+            RegisterHotKey(helper.Handle, HOTKEY_QUICKADD_NUM_ID, MOD_WIN | MOD_CONTROL, VK_ADD);
         }
         catch { }
+    }
+
+    public void ShowQuickCapture()
+    {
+        if (_quickCaptureWindow is { IsLoaded: true })
+        {
+            _quickCaptureWindow.Activate();
+            return;
+        }
+        _quickCaptureWindow = new QuickCaptureWindow();
+        _quickCaptureWindow.Closed += (_, _) => _quickCaptureWindow = null;
+        _quickCaptureWindow.Show();
+        _quickCaptureWindow.Activate();
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         const int WM_HOTKEY = 0x0312;
-        if (msg == WM_HOTKEY && wParam.ToInt32() == HOTKEY_ID)
+        if (msg == WM_HOTKEY)
         {
-            ShowFromTray();
-            handled = true;
+            var id = wParam.ToInt32();
+            if (id == HOTKEY_RESTORE_ID)
+            {
+                ShowFromTray();
+                handled = true;
+            }
+            else if (id is HOTKEY_QUICKADD_OEM_ID or HOTKEY_QUICKADD_NUM_ID)
+            {
+                ShowQuickCapture();
+                handled = true;
+            }
         }
         return IntPtr.Zero;
     }

@@ -5,8 +5,14 @@ using TaskDash.UI.Toasts;
 
 namespace TaskDash.UI.Services;
 
+public enum FocusPhase
+{
+    Work,
+    Break
+}
+
 /// <summary>
-/// Lightweight local focus timer (Pomodoro / estimated duration).
+/// Lightweight local focus timer with optional Pomodoro work -> break cadence.
 /// Only runs a 1s DispatcherTimer while an active session exists; auto-logs ActualMinutes to SQLite.
 /// </summary>
 public sealed class FocusTimerService
@@ -17,6 +23,14 @@ public sealed class FocusTimerService
     public bool IsActive { get; private set; }
     public bool IsPaused { get; private set; }
     public bool StartedFromInspector { get; private set; }
+    public FocusPhase Phase { get; private set; } = FocusPhase.Work;
+    public bool IsBreak => IsActive && Phase == FocusPhase.Break;
+
+    public bool PomodoroEnabled { get; private set; }
+    public int PomodoroWorkMinutes { get; private set; } = 25;
+    public int PomodoroBreakMinutes { get; private set; } = 5;
+    public int CompletedPomodoros { get; private set; }
+
     public Guid TaskId { get; private set; }
     public Guid InstanceId { get; private set; }
     public string TaskTitle { get; private set; } = "";
@@ -34,23 +48,36 @@ public sealed class FocusTimerService
         _timer.Tick += OnTick;
     }
 
+    public void ConfigurePomodoro(bool enabled, int workMinutes, int breakMinutes)
+    {
+        PomodoroEnabled = enabled;
+        PomodoroWorkMinutes = Math.Clamp(workMinutes, 5, 180);
+        PomodoroBreakMinutes = Math.Clamp(breakMinutes, 1, 60);
+        StateChanged?.Invoke();
+    }
+
     public void Start(Guid taskId, Guid instanceId, string title, int? estimatedMinutes = null, bool fromInspector = false)
     {
-        if (IsActive && ElapsedSeconds >= 15)
+        if (IsActive && Phase == FocusPhase.Work && ElapsedSeconds >= 15)
             _ = LogElapsedAsync(InstanceId, ElapsedSeconds);
 
         TaskId = taskId;
         InstanceId = instanceId;
         TaskTitle = string.IsNullOrWhiteSpace(title) ? "Focus" : title.Trim();
-        TargetMinutes = estimatedMinutes is >= 1 and <= 240 ? estimatedMinutes.Value : 25;
+        TargetMinutes = PomodoroEnabled
+            ? PomodoroWorkMinutes
+            : (estimatedMinutes is >= 1 and <= 240 ? estimatedMinutes.Value : 25);
         ElapsedSeconds = 0;
+        Phase = FocusPhase.Work;
+        CompletedPomodoros = 0;
         StartedFromInspector = fromInspector;
         IsActive = true;
         IsPaused = false;
 
         _timer.Start();
         StateChanged?.Invoke();
-        _services.GetService<IToastService>()?.Info($"Focus started ({TargetMinutes}m): {TaskTitle}");
+        var modeTag = PomodoroEnabled ? $"Pomodoro {TargetMinutes}m/{PomodoroBreakMinutes}m" : $"{TargetMinutes}m";
+        _services.GetService<IToastService>()?.Info($"Focus started ({modeTag}): {TaskTitle}");
     }
 
     public void TogglePause()
@@ -62,6 +89,18 @@ public sealed class FocusTimerService
         StateChanged?.Invoke();
     }
 
+    public void SkipBreakAndStartNextBlock()
+    {
+        if (!IsActive || Phase != FocusPhase.Break) return;
+        Phase = FocusPhase.Work;
+        TargetMinutes = PomodoroWorkMinutes;
+        ElapsedSeconds = 0;
+        IsPaused = false;
+        _timer.Start();
+        StateChanged?.Invoke();
+        _services.GetService<IToastService>()?.Info($"Next focus block ({TargetMinutes}m): {TaskTitle}");
+    }
+
     public async Task StopAsync(bool completeTask = false, bool notifyOs = false)
     {
         if (!IsActive) return;
@@ -69,11 +108,12 @@ public sealed class FocusTimerService
 
         var instId = InstanceId;
         var title = TaskTitle;
-        var elapsed = ElapsedSeconds;
+        var elapsed = Phase == FocusPhase.Work ? ElapsedSeconds : 0;
 
         IsActive = false;
         IsPaused = false;
         StartedFromInspector = false;
+        Phase = FocusPhase.Work;
         ElapsedSeconds = 0;
         StateChanged?.Invoke();
 
@@ -85,10 +125,7 @@ public sealed class FocusTimerService
             {
                 WindowsToastService.ShowFocusCompleteToast(title, logged);
             }
-            catch
-            {
-                // ignore toast errors
-            }
+            catch { }
         }
 
         if (completeTask && instId != Guid.Empty)
@@ -115,7 +152,35 @@ public sealed class FocusTimerService
         ElapsedSeconds++;
         if (ElapsedSeconds >= TargetMinutes * 60)
         {
-            var title = TaskTitle;
+            if (PomodoroEnabled && Phase == FocusPhase.Work)
+            {
+                var logged = await LogElapsedAsync(InstanceId, ElapsedSeconds);
+                CompletedPomodoros++;
+                if (logged > 0) AppEvents.RaiseDataChanged();
+                try { WindowsToastService.ShowFocusCompleteToast(TaskTitle, logged); } catch { }
+
+                // Transition smoothly into Break phase
+                Phase = FocusPhase.Break;
+                TargetMinutes = PomodoroBreakMinutes;
+                ElapsedSeconds = 0;
+                StateChanged?.Invoke();
+                _services.GetService<IToastService>()?.Success($"Block #{CompletedPomodoros} complete! Take a {PomodoroBreakMinutes}m break.");
+                return;
+            }
+
+            if (PomodoroEnabled && Phase == FocusPhase.Break)
+            {
+                // Break complete: prepare next work block paused so user starts when ready
+                Phase = FocusPhase.Work;
+                TargetMinutes = PomodoroWorkMinutes;
+                ElapsedSeconds = 0;
+                IsPaused = true;
+                _timer.Stop();
+                StateChanged?.Invoke();
+                _services.GetService<IToastService>()?.Info("Break finished — press Resume for your next focus block.");
+                return;
+            }
+
             await StopAsync(completeTask: false, notifyOs: true);
             return;
         }

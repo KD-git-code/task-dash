@@ -119,6 +119,21 @@ public partial class AnalyticsView : UserControl
         KpiStreak.Text = $"{insights.CurrentStreakDays}d";
         KpiBestStreak.Text = $"Best: {insights.BestStreakDays}d";
 
+        var fm = insights.TotalFocusMinutes;
+        KpiFocusTime.Text = fm >= 60 ? $"{fm / 60}h {fm % 60}m" : $"{fm}m";
+        if (insights.FocusSessionCount == 0)
+        {
+            KpiFocusSub.Text = "No sessions logged";
+        }
+        else if (insights.EstimationBiasPercent is double bias)
+        {
+            KpiFocusSub.Text = $"{insights.FocusSessionCount} logged · {(bias >= 0 ? "+" : "")}{bias:0}% vs est.";
+        }
+        else
+        {
+            KpiFocusSub.Text = $"{insights.FocusSessionCount} task(s) logged";
+        }
+
         await LoadTrendChartAsync(slideDirection: 0);
 
         // Task status stacked row

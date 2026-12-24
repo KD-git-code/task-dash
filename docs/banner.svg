@@ -61,6 +61,6 @@
     <text x="498" y="21" text-anchor="middle" fill="#E2E8F0">Analytics</text>
 
     <rect x="576" y="0" width="84" height="32" rx="16" fill="#F43F5E" fill-opacity="0.16" stroke="#F43F5E" stroke-width="1"/>
-    <text x="618" y="21" text-anchor="middle" fill="#FDA4AF">v1.0.0</text>
+    <text x="618" y="21" text-anchor="middle" fill="#FDA4AF">v1.1.0</text>
   </g>
 </svg>

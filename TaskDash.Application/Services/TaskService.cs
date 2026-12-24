@@ -27,6 +27,7 @@ public class TaskService : ITaskService
             .AsNoTracking()
             .Include(t => t.Category)
             .Include(t => t.Recurrence)
+            .Include(t => t.Subtasks)
             .Where(t => !t.IsArchived)
             .OrderBy(t => t.Title)
             .ToListAsync();
@@ -40,6 +41,7 @@ public class TaskService : ITaskService
             .Include(t => t.Recurrence)
             .Include(t => t.Instances)
             .Include(t => t.Reminders)
+            .Include(t => t.Subtasks)
             .FirstOrDefaultAsync(t => t.Id == id);
     }
 
@@ -294,6 +296,8 @@ public class TaskService : ITaskService
             .AsNoTracking()
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
+            .Include(i => i.Task)
+                .ThenInclude(t => t!.Subtasks)
             .Where(i => i.ScheduledDate.Date == day && !i.Task.IsArchived)
             .OrderBy(i => i.Task.Priority)
             .ThenBy(i => i.Task.Title)
@@ -310,6 +314,8 @@ public class TaskService : ITaskService
             .AsNoTracking()
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
+            .Include(i => i.Task)
+                .ThenInclude(t => t!.Subtasks)
             .Where(i => i.Task != null
                         && i.ScheduledDate.Date < today
                         && i.Status != CompletionStatus.Completed
@@ -344,6 +350,8 @@ public class TaskService : ITaskService
             .AsNoTracking()
             .Include(i => i.Task)
                 .ThenInclude(t => t!.Category)
+            .Include(i => i.Task)
+                .ThenInclude(t => t!.Subtasks)
             .Where(i => i.ScheduledDate.Date > today
                         && i.ScheduledDate.Date <= end
                         && i.Status == CompletionStatus.Pending
@@ -1057,6 +1065,59 @@ public class TaskService : ITaskService
             .ToListAsync();
     }
 
+    public async Task<IReadOnlyList<TaskSubtask>> GetSubtasksAsync(Guid taskId)
+    {
+        await using var db = CreateDb();
+        return await db.TaskSubtasks
+            .AsNoTracking()
+            .Where(s => s.TaskItemId == taskId)
+            .OrderBy(s => s.SortOrder)
+            .ThenBy(s => s.CreatedAt)
+            .ToListAsync();
+    }
+
+    public async Task<TaskSubtask> AddSubtaskAsync(Guid taskId, string title)
+    {
+        await using var db = CreateDb();
+        var maxOrder = await db.TaskSubtasks
+            .Where(s => s.TaskItemId == taskId)
+            .Select(s => (int?)s.SortOrder)
+            .MaxAsync() ?? -1;
+
+        var subtask = new TaskSubtask
+        {
+            Id = Guid.NewGuid(),
+            TaskItemId = taskId,
+            Title = title.Trim(),
+            IsCompleted = false,
+            SortOrder = maxOrder + 1,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        db.TaskSubtasks.Add(subtask);
+        await db.SaveChangesAsync();
+        return subtask;
+    }
+
+    public async Task<bool> ToggleSubtaskAsync(Guid subtaskId)
+    {
+        await using var db = CreateDb();
+        var subtask = await db.TaskSubtasks.FindAsync(subtaskId);
+        if (subtask == null) return false;
+        subtask.IsCompleted = !subtask.IsCompleted;
+        await db.SaveChangesAsync();
+        return subtask.IsCompleted;
+    }
+
+    public async Task DeleteSubtaskAsync(Guid subtaskId)
+    {
+        await using var db = CreateDb();
+        var subtask = await db.TaskSubtasks.FindAsync(subtaskId);
+        if (subtask == null) return;
+        db.TaskSubtasks.Remove(subtask);
+        await db.SaveChangesAsync();
+    }
+
     public async Task<IReadOnlyList<TaskItem>> GetDependentsAsync(Guid taskId)
     {
         await using var db = CreateDb();
@@ -1064,6 +1125,7 @@ public class TaskService : ITaskService
             .Where(d => d.PrerequisiteTaskId == taskId)
             .Include(d => d.DependentTask)
                 .ThenInclude(t => t.Category)
+            .Where(d => !d.DependentTask.IsArchived)
             .Select(d => d.DependentTask)
             .ToListAsync();
     }
@@ -1103,6 +1165,7 @@ public class TaskService : ITaskService
             .Include(t => t.TaskTags)
                 .ThenInclude(tt => tt.Tag)
             .Include(t => t.Instances)
+            .Include(t => t.Subtasks)
             .AsQueryable();
 
         if (filter.IsArchived == true)
@@ -1180,6 +1243,23 @@ public class TaskService : ITaskService
             .Include(t => t.Instances)
             .FirstOrDefaultAsync(t => t.Id == taskId);
         if (task == null) return;
+
+        DateTime? previousDate = null;
+        if (instanceId.HasValue && instanceId.Value != Guid.Empty)
+        {
+            var instTarget = task.Instances.FirstOrDefault(i => i.Id == instanceId.Value);
+            if (instTarget != null)
+                previousDate = instTarget.ScheduledDate.Date;
+        }
+        if (!previousDate.HasValue)
+        {
+            previousDate = task.Deadline?.Date ?? task.StartDate?.Date ?? DateTime.Today;
+        }
+
+        if (targetDay > previousDate.Value)
+        {
+            task.DeferredCount++;
+        }
 
         if (task.Type == TaskType.OneTime)
         {
@@ -1269,6 +1349,8 @@ public class TaskService : ITaskService
 
         return archivedTasks.Count;
     }
+
+
 
     public async Task WipeAllTaskDataAsync()
     {

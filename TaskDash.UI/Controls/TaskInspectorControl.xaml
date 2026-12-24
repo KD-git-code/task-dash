@@ -44,7 +44,7 @@
                             <DockPanel LastChildFill="False" Margin="0,0,0,4">
                                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                     <Ellipse Width="7" Height="7" Fill="{DynamicResource Theme.Accent}" Margin="0,0,7,0"/>
-                                    <TextBlock Text="FOCUSING" Style="{StaticResource Text.Section}"
+                                    <TextBlock x:Name="InspectorFocusPhaseLabel" Text="FOCUSING" Style="{StaticResource Text.Section}"
                                                Foreground="{DynamicResource Theme.Accent}" VerticalAlignment="Center"/>
                                 </StackPanel>
                                 <TextBlock x:Name="InspectorFocusStatusText" DockPanel.Dock="Right"
@@ -59,6 +59,10 @@
                                          Foreground="{DynamicResource Theme.Accent}"
                                          Background="{DynamicResource Theme.BorderSubtle}"
                                          BorderThickness="0"/>
+                            <Button x:Name="InspectorSkipBreakBtn" Content="Skip break → Next block"
+                                    Style="{StaticResource BtnSecondary}" Padding="8,5" FontSize="11.5"
+                                    Margin="0,0,0,8" Visibility="Collapsed"
+                                    Click="InspectorSkipBreak_Click"/>
                             <UniformGrid Columns="3">
                                 <Button x:Name="InspectorFocusPauseBtn" Content="⏸ Pause"
                                         Style="{StaticResource BtnGhost}" Padding="6,6" FontSize="11.5"
@@ -119,13 +123,71 @@
                         </Border>
                     </WrapPanel>
 
-                    <!-- Dependency warning -->
+                    <!-- Actionable Dependency warning (Blocked by) -->
                     <Border x:Name="BlockedBanner" Visibility="Collapsed"
                             Background="{DynamicResource Theme.SurfaceElevated}"
                             BorderBrush="{DynamicResource Theme.Warning}" BorderThickness="1"
-                            CornerRadius="8" Padding="12,9" Margin="0,0,0,14">
-                        <TextBlock x:Name="BlockedText" FontSize="12" TextWrapping="Wrap"
+                            CornerRadius="8" Padding="12,9" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="BLOCKED BY (click to jump)" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Theme.Warning}" Margin="0,0,0,6"/>
+                            <WrapPanel x:Name="BlockedChipsPanel"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Actionable Dependents (Unblocks) -->
+                    <Border x:Name="UnblocksBanner" Visibility="Collapsed"
+                            Background="{DynamicResource Theme.SurfaceElevated}"
+                            BorderBrush="{DynamicResource Theme.Secondary}" BorderThickness="1"
+                            CornerRadius="8" Padding="12,9" Margin="0,0,0,10">
+                        <StackPanel>
+                            <TextBlock Text="UNBLOCKS (click to jump)" FontSize="10.5" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Theme.Secondary}" Margin="0,0,0,6"/>
+                            <WrapPanel x:Name="UnblocksChipsPanel"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Calm Task Aging Nudge -->
+                    <Border x:Name="AgingBanner" Visibility="Collapsed"
+                            Background="{DynamicResource Theme.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Theme.Warning}" BorderThickness="1"
+                            CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                        <TextBlock x:Name="AgingText" FontSize="11.5" TextWrapping="Wrap"
                                    Foreground="{DynamicResource Theme.Warning}"/>
+                    </Border>
+
+                    <!-- Inline Checklist / Subtasks card -->
+                    <Border x:Name="ChecklistCard" Background="{DynamicResource Theme.SurfaceElevated}"
+                            BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                            CornerRadius="10" Padding="14,12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel LastChildFill="False" Margin="0,0,0,6">
+                                <TextBlock Text="CHECKLIST" Style="{StaticResource Text.Section}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ChecklistCountText" DockPanel.Dock="Right"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource Theme.TextMuted}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <ProgressBar x:Name="ChecklistProgress" Minimum="0" Maximum="1" Value="0"
+                                         Height="4" Margin="0,0,0,8" Visibility="Collapsed"
+                                         Foreground="{DynamicResource Theme.Success}"
+                                         Background="{DynamicResource Theme.SurfaceSunken}"
+                                         BorderThickness="0"/>
+                            <StackPanel x:Name="SubtasksPanel"/>
+                            <Grid x:Name="AddSubtaskRow" Margin="0,6,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="6"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="NewSubtaskBox" Grid.Column="0" Padding="8,5" FontSize="12.5"
+                                         MinHeight="30" VerticalContentAlignment="Center"
+                                         KeyDown="NewSubtaskBox_KeyDown"
+                                         ToolTip="Add a checklist step and press Enter"/>
+                                <Button Grid.Column="2" Content="+" Style="{StaticResource BtnSecondary}"
+                                        Padding="11,4" FontSize="13" MinHeight="30"
+                                        ToolTip="Add checklist step" Click="AddSubtask_Click"/>
+                            </Grid>
+                        </StackPanel>
                     </Border>
 
                     <!-- Schedule card -->

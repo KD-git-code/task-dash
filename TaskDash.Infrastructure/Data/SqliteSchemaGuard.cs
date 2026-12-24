@@ -31,6 +31,37 @@ public static class SqliteSchemaGuard
             // ---- Tasks ----
             repaired |= await EnsureColumnAsync(db, "Tasks", "EstimatedMinutes",
                 "ALTER TABLE \"Tasks\" ADD COLUMN \"EstimatedMinutes\" INTEGER NULL", log, cancellationToken);
+            repaired |= await EnsureColumnAsync(db, "Tasks", "DeferredCount",
+                "ALTER TABLE \"Tasks\" ADD COLUMN \"DeferredCount\" INTEGER NOT NULL DEFAULT 0", log, cancellationToken);
+            repaired |= await EnsureColumnAsync(db, "Tasks", "SortOrder",
+                "ALTER TABLE \"Tasks\" ADD COLUMN \"SortOrder\" INTEGER NOT NULL DEFAULT 0", log, cancellationToken);
+
+            // ---- TaskSubtasks ----
+            if (!await TableExistsAsync(db, "TaskSubtasks", cancellationToken))
+            {
+                log?.LogWarning("Schema repair: creating missing table TaskSubtasks");
+                await db.Database.ExecuteSqlRawAsync(
+                    """
+                    CREATE TABLE "TaskSubtasks" (
+                        "Id" TEXT NOT NULL CONSTRAINT "PK_TaskSubtasks" PRIMARY KEY,
+                        "TaskItemId" TEXT NOT NULL,
+                        "Title" TEXT NOT NULL,
+                        "IsCompleted" INTEGER NOT NULL DEFAULT 0,
+                        "SortOrder" INTEGER NOT NULL DEFAULT 0,
+                        "CreatedAt" TEXT NOT NULL,
+                        CONSTRAINT "FK_TaskSubtasks_Tasks_TaskItemId"
+                            FOREIGN KEY ("TaskItemId") REFERENCES "Tasks" ("Id") ON DELETE CASCADE
+                    );
+                    """,
+                    cancellationToken);
+                await db.Database.ExecuteSqlRawAsync(
+                    """
+                    CREATE INDEX "IX_TaskSubtasks_TaskItemId_SortOrder"
+                        ON "TaskSubtasks" ("TaskItemId", "SortOrder");
+                    """,
+                    cancellationToken);
+                repaired = true;
+            }
 
             // ---- TaskInstances ----
             repaired |= await EnsureColumnAsync(db, "TaskInstances", "ActualMinutes",
@@ -161,6 +192,10 @@ public static class SqliteSchemaGuard
                     ("StartWithWindows", "ALTER TABLE \"AppSettings\" ADD COLUMN \"StartWithWindows\" INTEGER NOT NULL DEFAULT 0"),
                     ("KeepRunningInTrayOnClose", "ALTER TABLE \"AppSettings\" ADD COLUMN \"KeepRunningInTrayOnClose\" INTEGER NOT NULL DEFAULT 1"),
                     ("HasCompletedOnboarding", "ALTER TABLE \"AppSettings\" ADD COLUMN \"HasCompletedOnboarding\" INTEGER NOT NULL DEFAULT 0"),
+                    ("PomodoroEnabled", "ALTER TABLE \"AppSettings\" ADD COLUMN \"PomodoroEnabled\" INTEGER NOT NULL DEFAULT 0"),
+                    ("PomodoroWorkMinutes", "ALTER TABLE \"AppSettings\" ADD COLUMN \"PomodoroWorkMinutes\" INTEGER NOT NULL DEFAULT 25"),
+                    ("PomodoroBreakMinutes", "ALTER TABLE \"AppSettings\" ADD COLUMN \"PomodoroBreakMinutes\" INTEGER NOT NULL DEFAULT 5"),
+                    ("SavedViewsJson", "ALTER TABLE \"AppSettings\" ADD COLUMN \"SavedViewsJson\" TEXT NULL"),
                 };
 
                 foreach (var (name, sql) in settingsColumns)

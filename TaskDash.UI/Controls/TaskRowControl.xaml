@@ -63,6 +63,22 @@
                         <TextBlock Text="{Binding EstimatedLabel}" FontSize="11"
                                    Foreground="{DynamicResource Theme.TextMuted}"/>
                     </Border>
+                    <Border Visibility="{Binding SubtaskVisibility}"
+                            Background="{DynamicResource Theme.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Theme.BorderSubtle}" BorderThickness="1"
+                            CornerRadius="5" Padding="6,1" Margin="0,0,8,0"
+                            ToolTip="Checklist subtasks completed">
+                        <TextBlock Text="{Binding SubtaskLabel}" FontSize="10.5" FontWeight="Medium"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
+                    </Border>
+                    <Border Visibility="{Binding AgingVisibility}"
+                            Background="{DynamicResource Theme.SurfaceSunken}"
+                            BorderBrush="{DynamicResource Theme.Warning}" BorderThickness="1"
+                            CornerRadius="5" Padding="6,1" Margin="0,0,8,0"
+                            ToolTip="This task has been waiting a while — consider scheduling, breaking into subtasks, or archiving.">
+                        <TextBlock Text="{Binding AgingLabel}" FontSize="10.5" FontWeight="Medium"
+                                   Foreground="{DynamicResource Theme.Warning}"/>
+                    </Border>
                     <TextBlock Text="{Binding StatusLabel}" FontSize="11.5"
                                Foreground="{DynamicResource Theme.TextMuted}"
                                VerticalAlignment="Center"/>

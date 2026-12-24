@@ -18,6 +18,11 @@ public class TaskItem
     public string? Notes { get; set; }
     public bool IsArchived { get; set; }
 
+    /// <summary>Tracks how many times a task was rescheduled/deferred to a later date for the Task Aging Indicator.</summary>
+    public int DeferredCount { get; set; }
+
+    public ICollection<TaskSubtask> Subtasks { get; set; } = new List<TaskSubtask>();
+
     /// <summary>Planned duration in minutes (optional).</summary>
     public int? EstimatedMinutes { get; set; }
 

@@ -49,7 +49,7 @@ public partial class App : System.Windows.Application
                     null,
                     "TaskDash is already running",
                     "Another instance of TaskDash is already open.",
-                    "Check the system tray or press Ctrl+Shift+T to bring it to the front.",
+                    "Check the system tray or press Win+Ctrl+T to bring it to the front.",
                     confirmLabel: "OK",
                     cancelLabel: "");
             }

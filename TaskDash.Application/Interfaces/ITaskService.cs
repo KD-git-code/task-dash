@@ -66,6 +66,10 @@ public interface ITaskService
     Task AddDependencyAsync(Guid dependentTaskId, Guid prerequisiteTaskId);
     Task RemoveDependencyAsync(Guid dependentTaskId, Guid prerequisiteTaskId);
     Task<IReadOnlyList<TaskItem>> GetPrerequisitesAsync(Guid taskId);
+    Task<IReadOnlyList<TaskSubtask>> GetSubtasksAsync(Guid taskId);
+    Task<TaskSubtask> AddSubtaskAsync(Guid taskId, string title);
+    Task<bool> ToggleSubtaskAsync(Guid subtaskId);
+    Task DeleteSubtaskAsync(Guid subtaskId);
     Task<IReadOnlyList<TaskItem>> GetDependentsAsync(Guid taskId);
     Task<bool> IsBlockedAsync(Guid taskId);
 

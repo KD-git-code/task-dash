@@ -250,6 +250,33 @@ public class AnalyticsService : IAnalyticsService
         var weekdays = await GetWeekdayProductivityAsync(currStart, today);
         var busiest = weekdays.OrderByDescending(w => w.AverageCompleted).FirstOrDefault();
 
+        // 4. Focus Time KPI in Analytics
+        var periodInstances = await db.TaskInstances
+            .AsNoTracking()
+            .Include(i => i.Task)
+            .Where(i => i.ScheduledDate.Date >= currStart
+                        && i.ScheduledDate.Date <= today
+                        && !i.Task.IsArchived)
+            .ToListAsync();
+
+        int totalFocusMinutes = periodInstances.Sum(i => i.ActualMinutes ?? 0);
+        int focusSessionCount = periodInstances.Count(i => (i.ActualMinutes ?? 0) > 0);
+
+        double? estimationBiasPercent = null;
+        var validBiasInstances = periodInstances
+            .Where(i => i.ActualMinutes.HasValue && i.ActualMinutes > 0 && i.Task?.EstimatedMinutes > 0)
+            .ToList();
+
+        if (validBiasInstances.Count > 0)
+        {
+            double sumActual = validBiasInstances.Sum(i => i.ActualMinutes!.Value);
+            double sumEstimated = validBiasInstances.Sum(i => i.Task!.EstimatedMinutes!.Value);
+            if (sumEstimated > 0)
+            {
+                estimationBiasPercent = (sumActual - sumEstimated) * 100.0 / sumEstimated;
+            }
+        }
+
         return new AnalyticsInsights
         {
             CurrentStreakDays = currentStreak,
@@ -260,7 +287,10 @@ public class AnalyticsService : IAnalyticsService
             PreviousPeriodCompleted = prevSummary.TasksCompleted,
             PeriodCompletedDeltaPercent = deltaPct,
             CurrentPeriodRate = currSummary.CompletionRate,
-            PreviousPeriodRate = prevSummary.CompletionRate
+            PreviousPeriodRate = prevSummary.CompletionRate,
+            TotalFocusMinutes = totalFocusMinutes,
+            FocusSessionCount = focusSessionCount,
+            EstimationBiasPercent = estimationBiasPercent
         };
     }
 

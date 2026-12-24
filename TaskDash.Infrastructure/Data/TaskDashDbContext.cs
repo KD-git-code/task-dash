@@ -8,6 +8,7 @@ public class TaskDashDbContext : DbContext
     public TaskDashDbContext(DbContextOptions<TaskDashDbContext> options) : base(options) { }
 
     public DbSet<TaskItem> Tasks => Set<TaskItem>();
+    public DbSet<TaskSubtask> TaskSubtasks => Set<TaskSubtask>();
     public DbSet<TaskInstance> TaskInstances => Set<TaskInstance>();
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Tag> Tags => Set<Tag>();
@@ -29,6 +30,17 @@ public class TaskDashDbContext : DbContext
             e.HasIndex(x => new { x.IsArchived, x.CreatedAt });
             e.HasOne(x => x.Category).WithMany(c => c.Tasks).HasForeignKey(x => x.CategoryId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(x => x.Recurrence).WithOne(r => r.Task).HasForeignKey<RecurrenceRule>(r => r.TaskId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TaskSubtask>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Title).IsRequired().HasMaxLength(240);
+            e.HasOne(x => x.TaskItem)
+                .WithMany(t => t.Subtasks)
+                .HasForeignKey(x => x.TaskItemId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.TaskItemId, x.SortOrder });
         });
 
         modelBuilder.Entity<TaskInstance>(e =>

@@ -31,4 +31,11 @@ public partial class SettingsView : UserControl
             e.Handled = true;
         }
     }
+
+    private void DeleteCustomTheme_Click(object sender, System.Windows.RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is System.Windows.FrameworkElement { Tag: string themeId })
+            _vm.DeleteCustomTheme(themeId);
+    }
 }

@@ -22,6 +22,8 @@ public sealed class ThemeInfo
     /// Optional explicit label colour for text on Accent fills.
     /// </summary>
     public string? OnAccentTextHex { get; init; }
+
+    public override string ToString() => DisplayName;
 }
 
 /// <summary>

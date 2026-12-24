@@ -52,8 +52,14 @@ public class AppSettings
     /// <summary>Serialized Tasks filter snapshot (simple string, optional).</summary>
     public string? TasksFilterJson { get; set; }
 
-    /// <summary>Global hotkey to restore from tray, e.g. "Ctrl+Shift+T". Empty = disabled.</summary>
-    public string RestoreHotkey { get; set; } = "Ctrl+Shift+T";
+    /// <summary>Global hotkey to restore from tray, e.g. "Win+Ctrl+T". Empty = disabled.</summary>
+    public string RestoreHotkey { get; set; } = "Win+Ctrl+T";
+
+    // ---- M6 / v1.1.0 Pomodoro & Views ----
+    public bool PomodoroEnabled { get; set; }
+    public int PomodoroWorkMinutes { get; set; } = 25;
+    public int PomodoroBreakMinutes { get; set; } = 5;
+    public string? SavedViewsJson { get; set; }
 
     // ---- M5 security, data & reliability ----
 

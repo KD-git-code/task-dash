@@ -22,6 +22,9 @@
                             CornerRadius="0"
                             UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
+    <Window.TaskbarItemInfo>
+        <TaskbarItemInfo x:Name="TaskbarInfo" ProgressState="None" ProgressValue="0"/>
+    </Window.TaskbarItemInfo>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -292,7 +295,7 @@
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,6">
                             <Ellipse Width="8" Height="8" Fill="{DynamicResource Theme.Accent}"
                                      VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock Text="FOCUSING ON" Style="{StaticResource Text.Section}"
+                            <TextBlock x:Name="CenteredFocusPhaseText" Text="FOCUSING ON" Style="{StaticResource Text.Section}"
                                        Foreground="{DynamicResource Theme.Accent}" VerticalAlignment="Center"/>
                         </StackPanel>
                         <TextBlock x:Name="CenteredFocusTitleText"
@@ -321,7 +324,12 @@
                         <TextBlock x:Name="CenteredFocusSubText"
                                    Text="Stay with this one task — distraction-free."
                                    FontSize="12" Foreground="{DynamicResource Theme.TextMuted}"
-                                   HorizontalAlignment="Center" Margin="0,0,0,22"/>
+                                   HorizontalAlignment="Center" Margin="0,0,0,14"/>
+
+                        <Button x:Name="CenteredSkipBreakBtn" Content="Skip break → Start next focus block"
+                                Style="{StaticResource BtnSecondary}" Padding="14,8" FontSize="12.5"
+                                HorizontalAlignment="Center" Margin="0,0,0,14" Visibility="Collapsed"
+                                Click="FocusSkipBreak_Click"/>
 
                         <!-- Action buttons -->
                         <UniformGrid Columns="3">

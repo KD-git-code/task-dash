@@ -24,6 +24,8 @@ public partial class ThemeOptionVm : ObservableObject
     public required Color BaseColor { get; init; }
     public required Color SecondaryColor { get; init; }
     public required Color AccentColor { get; init; }
+    public bool IsCustom { get; init; }
+    public Visibility DeleteVisibility => IsCustom ? Visibility.Visible : Visibility.Collapsed;
 
     [ObservableProperty] private bool _isSelected;
 }
@@ -61,6 +63,9 @@ public partial class SettingsViewModel : ViewModelBase
     [ObservableProperty] private double _pageTransitionMs = 160;
     [ObservableProperty] private string _uiScalePercentText = "100";
     [ObservableProperty] private string _toastPosition = "bottom-right";
+    [ObservableProperty] private bool _pomodoroEnabled;
+    [ObservableProperty] private int _pomodoroWorkMinutes = 25;
+    [ObservableProperty] private int _pomodoroBreakMinutes = 5;
 
     public ObservableCollection<ThemeOptionVm> Themes { get; } = new();
 
@@ -72,21 +77,54 @@ public partial class SettingsViewModel : ViewModelBase
         _taskService = App.Services.GetRequiredService<ITaskService>();
         _icsService = App.Services.GetRequiredService<IIcsImportService>();
 
-        foreach (var def in ThemeManager.AllThemes)
+        RebuildThemeList();
+
+        _ = LoadAsync();
+    }
+
+    private void RebuildThemeList()
+    {
+        Themes.Clear();
+        foreach (var info in ThemeRegistry.All)
         {
             Themes.Add(new ThemeOptionVm
             {
-                Id = def.Id,
-                DisplayName = def.DisplayName,
-                Description = def.Description,
-                BaseColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(def.BaseHex)!,
-                SecondaryColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(def.SecondaryHex)!,
-                AccentColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(def.AccentHex)!,
-                IsSelected = def.Id == ThemeManager.CurrentId
+                Id = info.Id,
+                DisplayName = info.DisplayName,
+                Description = info.Description,
+                BaseColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(info.BaseHex)!,
+                SecondaryColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(info.SecondaryHex)!,
+                AccentColor = (Color)System.Windows.Media.ColorConverter.ConvertFromString(info.AccentHex)!,
+                IsCustom = !info.IsBuiltIn,
+                IsSelected = info.Id == ThemeManager.CurrentId
             });
         }
+    }
 
-        _ = LoadAsync();
+    [RelayCommand]
+    private void OpenThemeBuilder()
+    {
+        var win = new ThemeBuilderWindow
+        {
+            Owner = System.Windows.Application.Current?.MainWindow
+        };
+        if (win.ShowDialog() == true && !string.IsNullOrWhiteSpace(win.SavedThemeId))
+        {
+            ThemeManager.ReloadRegistry();
+            RebuildThemeList();
+            SelectTheme(win.SavedThemeId);
+        }
+    }
+
+    public void DeleteCustomTheme(string themeId)
+    {
+        if (ThemeRegistry.RemoveCustom(themeId))
+        {
+            if (string.Equals(SelectedThemeId, themeId, StringComparison.OrdinalIgnoreCase))
+                SelectTheme(ThemeManager.DefaultThemeId);
+            RebuildThemeList();
+            StatusMessage = "Custom theme deleted.";
+        }
     }
 
     private async Task LoadAsync()
@@ -120,6 +158,9 @@ public partial class SettingsViewModel : ViewModelBase
         UiScalePercentText = (s.UiScalePercent is 100 or 125 or 150 ? s.UiScalePercent : 100).ToString();
         ToastPosition = string.IsNullOrWhiteSpace(s.ToastPosition) ? "bottom-right" : s.ToastPosition;
         UseMicaBackdrop = s.UseMicaBackdrop;
+        PomodoroEnabled = s.PomodoroEnabled;
+        PomodoroWorkMinutes = s.PomodoroWorkMinutes is >= 5 and <= 180 ? s.PomodoroWorkMinutes : 25;
+        PomodoroBreakMinutes = s.PomodoroBreakMinutes is >= 1 and <= 60 ? s.PomodoroBreakMinutes : 5;
 
         foreach (var t in Themes)
             t.IsSelected = t.Id == SelectedThemeId;
@@ -194,7 +235,12 @@ public partial class SettingsViewModel : ViewModelBase
         s.CarryIncompleteDailyToToday = CarryIncompleteDailyToToday;
         s.StartWithWindows = StartWithWindows;
         s.KeepRunningInTrayOnClose = KeepRunningInTrayOnClose;
+        s.PomodoroEnabled = PomodoroEnabled;
+        s.PomodoroWorkMinutes = Math.Clamp(PomodoroWorkMinutes, 5, 180);
+        s.PomodoroBreakMinutes = Math.Clamp(PomodoroBreakMinutes, 1, 60);
         await _settingsService.SaveAsync(s);
+        App.Services.GetService<FocusTimerService>()?.ConfigurePomodoro(
+            s.PomodoroEnabled, s.PomodoroWorkMinutes, s.PomodoroBreakMinutes);
         WindowsStartupHelper.SetEnabled(s.StartWithWindows);
         DensityManager.Apply(s.UiDensity);
         try

@@ -8,8 +8,13 @@
             <!-- Appearance / Theme -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
-                    <TextBlock Text="APPEARANCE" Style="{StaticResource SectionHeader}"/>
-                    <TextBlock Text="Choose a colour theme. Changes apply immediately across the whole application."
+                    <DockPanel LastChildFill="False" Margin="0,0,0,6">
+                        <TextBlock Text="APPEARANCE" Style="{StaticResource SectionHeader}" VerticalAlignment="Center" Margin="0"/>
+                        <Button DockPanel.Dock="Right" Content="+ Theme Studio…" Style="{StaticResource BtnSecondary}"
+                                Padding="10,4" FontSize="11.5"
+                                Command="{Binding OpenThemeBuilderCommand}"/>
+                    </DockPanel>
+                    <TextBlock Text="Choose a colour theme or build your own in Theme Studio. Changes apply smoothly across the app."
                                Foreground="{DynamicResource Theme.TextSecondary}"
                                TextWrapping="Wrap" Margin="0,0,0,14"/>
 
@@ -41,24 +46,30 @@
                                         </Style>
                                     </Border.Style>
                                     <StackPanel>
-                                        <!-- Colour swatches -->
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                            <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0">
-                                                <Border.Background>
-                                                    <SolidColorBrush Color="{Binding BaseColor}"/>
-                                                </Border.Background>
-                                            </Border>
-                                            <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0">
-                                                <Border.Background>
-                                                    <SolidColorBrush Color="{Binding SecondaryColor}"/>
-                                                </Border.Background>
-                                            </Border>
-                                            <Border Width="22" Height="22" CornerRadius="4">
-                                                <Border.Background>
-                                                    <SolidColorBrush Color="{Binding AccentColor}"/>
-                                                </Border.Background>
-                                            </Border>
-                                        </StackPanel>
+                                        <!-- Colour swatches + delete button for custom themes -->
+                                        <DockPanel LastChildFill="False" Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0">
+                                                    <Border.Background>
+                                                        <SolidColorBrush Color="{Binding BaseColor}"/>
+                                                    </Border.Background>
+                                                </Border>
+                                                <Border Width="22" Height="22" CornerRadius="4" Margin="0,0,6,0">
+                                                    <Border.Background>
+                                                        <SolidColorBrush Color="{Binding SecondaryColor}"/>
+                                                    </Border.Background>
+                                                </Border>
+                                                <Border Width="22" Height="22" CornerRadius="4">
+                                                    <Border.Background>
+                                                        <SolidColorBrush Color="{Binding AccentColor}"/>
+                                                    </Border.Background>
+                                                </Border>
+                                            </StackPanel>
+                                            <Button DockPanel.Dock="Right" Content="✕" Visibility="{Binding DeleteVisibility}"
+                                                    Style="{StaticResource BtnGhost}" BorderThickness="0"
+                                                    Padding="5,1" FontSize="10.5" ToolTip="Delete custom theme"
+                                                    Tag="{Binding Id}" Click="DeleteCustomTheme_Click"/>
+                                        </DockPanel>
                                         <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Theme.TextPrimary}"/>
                                         <TextBlock Text="{Binding Description}" FontSize="11"
@@ -102,6 +113,29 @@
                 </StackPanel>
             </Border>
 
+            <!-- Focus & Pomodoro Workflow -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="FOCUS &amp; POMODORO WORKFLOW" Style="{StaticResource SectionHeader}"/>
+                    <CheckBox Content="Enable Pomodoro work → break cadence in Focus Mode"
+                              IsChecked="{Binding PomodoroEnabled}" Margin="0,0,0,10"/>
+                    <StackPanel Orientation="Horizontal" Margin="20,0,0,6">
+                        <TextBlock Text="Work block" VerticalAlignment="Center" Margin="0,0,8,0"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
+                        <TextBox Width="52" Style="{StaticResource TextBoxCompact}"
+                                 Text="{Binding PomodoroWorkMinutes, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="min   ·   Break" VerticalAlignment="Center" Margin="8,0,8,0"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
+                        <TextBox Width="52" Style="{StaticResource TextBoxCompact}"
+                                 Text="{Binding PomodoroBreakMinutes, UpdateSourceTrigger=PropertyChanged}"/>
+                        <TextBlock Text="min" VerticalAlignment="Center" Margin="6,0,0,0"
+                                   Foreground="{DynamicResource Theme.TextSecondary}"/>
+                    </StackPanel>
+                    <TextBlock Text="When enabled, completing a focus block automatically transitions into a timed break before starting the next cycle."
+                               Style="{StaticResource Text.Meta}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
             <!-- Startup & System Tray -->
             <Border Style="{StaticResource Card}">
                 <StackPanel>
@@ -110,7 +144,7 @@
                               IsChecked="{Binding KeepRunningInTrayOnClose}" Margin="0,0,0,8"/>
                     <CheckBox Content="Start TaskDash automatically with Windows (quietly in tray)"
                               IsChecked="{Binding StartWithWindows}" Margin="0,0,0,4"/>
-                    <TextBlock Text="Uses per-user Windows startup (no admin rights required). Restore anytime with Ctrl+Shift+T."
+                    <TextBlock Text="Uses per-user Windows startup (no admin rights required). Restore anytime with Win+Ctrl+T."
                                Style="{StaticResource Text.Meta}" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
@@ -225,7 +259,7 @@
                         <ComboBoxItem Content="Top right" Tag="top-right"/>
                         <ComboBoxItem Content="Top left" Tag="top-left"/>
                     </ComboBox>
-                    <TextBlock Text="Global restore hotkey: Ctrl+Shift+T (from tray)"
+                    <TextBlock Text="Global hotkeys: Win+Ctrl+T (restore from tray) · Win+Ctrl++ (quick capture)"
                                Style="{StaticResource Text.Meta}" Margin="0,0,0,12"/>
                 </StackPanel>
             </Border>
@@ -240,12 +274,13 @@
                         <Run FontWeight="SemiBold">N / Ctrl+N</Run><Run> — New task dialog</Run><LineBreak/>
                         <Run FontWeight="SemiBold">F / Ctrl+F</Run><Run> — Focus search on Tasks</Run><LineBreak/>
                         <Run FontWeight="SemiBold">1–6</Run><Run> — Today / Tasks / Planning / Calendar / Analytics / Settings</Run><LineBreak/>
-                        <Run FontWeight="SemiBold">↑ / ↓</Run><Run> — Navigate task rows on Today &amp; Tasks</Run><LineBreak/>
-                        <Run FontWeight="SemiBold">Space</Run><Run> — Toggle complete on highlighted task</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">↑ / ↓ / ← / →</Run><Run> — Navigate tasks (←/→ active in Today Split &amp; Tasks Cards)</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Space</Run><Run> — Toggle complete on highlighted task (or pause in Focus Mode)</Run><LineBreak/>
                         <Run FontWeight="SemiBold">Enter</Run><Run> — Open or close Task Inspector for highlighted task</Run><LineBreak/>
                         <Run FontWeight="SemiBold">E</Run><Run> — Edit highlighted task</Run><LineBreak/>
                         <Run FontWeight="SemiBold">Esc</Run><Run> — Dismiss dialog, palette, or Task Inspector</Run><LineBreak/>
-                        <Run FontWeight="SemiBold">Ctrl+Shift+T</Run><Run> — Restore TaskDash from tray (global)</Run>
+                        <Run FontWeight="SemiBold">Win+Ctrl+T</Run><Run> — Restore TaskDash from tray (global)</Run><LineBreak/>
+                        <Run FontWeight="SemiBold">Win+Ctrl++</Run><Run> — Global Quick-Capture spotlight (anywhere on Windows)</Run>
                     </TextBlock>
                     <TextBlock Margin="0,12,0,0" Style="{StaticResource Text.Meta}" TextWrapping="Wrap"
                                Text="Shortcuts are ignored while focus is in a text field, except Esc and Ctrl+K."/>
@@ -326,7 +361,7 @@
             <Border Style="{StaticResource Card}" Margin="0,16,0,0">
                 <StackPanel>
                     <TextBlock Text="ABOUT &amp; HELP" Style="{StaticResource SectionHeader}"/>
-                    <TextBlock Text="TaskDash v1.0.0" FontWeight="SemiBold"/>
+                    <TextBlock Text="TaskDash v1.1.0" FontWeight="SemiBold"/>
                     <TextBlock Text="Local-first personal task dashboard"
                                Foreground="{DynamicResource Theme.TextMuted}" Margin="0,2,0,12"/>
                     <Button Content="Open App Guide" HorizontalAlignment="Left"

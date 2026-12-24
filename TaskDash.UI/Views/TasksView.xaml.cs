@@ -29,6 +29,8 @@ public partial class TasksView : UserControl
     private bool _cardView;
     private bool _isTransitioningView;
     private List<TaskRow> _currentRows = new();
+    private List<SavedSmartView> _savedViews = new();
+    private string? _activeSavedViewName;
     private HashSet<Guid> _previousVisibleIds = new();
     private int _selectedIndex = -1;
 
@@ -131,6 +133,12 @@ public partial class TasksView : UserControl
 
             _cardView = saved.CardView ?? false;
             ApplyViewModeImmediate(_cardView);
+
+            if (!string.IsNullOrWhiteSpace(s.SavedViewsJson))
+            {
+                _savedViews = JsonSerializer.Deserialize<List<SavedSmartView>>(s.SavedViewsJson) ?? new();
+                RenderSavedViewsBar();
+            }
         }
         catch { }
         finally
@@ -183,7 +191,7 @@ public partial class TasksView : UserControl
         catch { }
     }
 
-    private sealed class SavedTasksFilter
+    private class SavedTasksFilter
     {
         public string? Search { get; set; }
         public string? Tag { get; set; }
@@ -195,6 +203,169 @@ public partial class TasksView : UserControl
         public int SortByIndex { get; set; }
         public bool? SortDescending { get; set; }
         public bool? CardView { get; set; }
+    }
+
+    private sealed class SavedSmartView : SavedTasksFilter
+    {
+        public string Name { get; set; } = "";
+    }
+
+    private void ToggleSaveView_Click(object sender, RoutedEventArgs e)
+    {
+        SaveViewPanel.Visibility = SaveViewPanel.Visibility == Visibility.Visible
+            ? Visibility.Collapsed : Visibility.Visible;
+        if (SaveViewPanel.Visibility == Visibility.Visible)
+        {
+            SaveViewNameBox.Text = "";
+            SaveViewNameBox.Focus();
+        }
+    }
+
+    private void CancelSaveView_Click(object sender, RoutedEventArgs e) => SaveViewPanel.Visibility = Visibility.Collapsed;
+
+    private async void SaveViewNameBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { e.Handled = true; await SaveCurrentSmartViewAsync(); }
+        else if (e.Key == Key.Escape) { e.Handled = true; SaveViewPanel.Visibility = Visibility.Collapsed; }
+    }
+
+    private async void ConfirmSaveView_Click(object sender, RoutedEventArgs e) => await SaveCurrentSmartViewAsync();
+
+    private async Task SaveCurrentSmartViewAsync()
+    {
+        var name = SaveViewNameBox.Text?.Trim();
+        if (string.IsNullOrWhiteSpace(name)) return;
+
+        _savedViews.RemoveAll(v => string.Equals(v.Name, name, StringComparison.OrdinalIgnoreCase));
+        _savedViews.Add(new SavedSmartView
+        {
+            Name = name,
+            Search = SearchBox.Text,
+            Tag = FilterTag.Text,
+            CategoryId = FilterCategory.SelectedValue is Guid g && g != Guid.Empty ? g : null,
+            PriorityIndex = FilterPriority.SelectedIndex,
+            TypeIndex = FilterType.SelectedIndex,
+            ShowArchived = ShowArchived.IsChecked == true,
+            OverdueOnly = FilterOverdue.IsChecked == true,
+            SortByIndex = SortByBox?.SelectedIndex ?? 0,
+            SortDescending = _sortDescending,
+            CardView = _cardView
+        });
+        _activeSavedViewName = name;
+        SaveViewPanel.Visibility = Visibility.Collapsed;
+        await PersistSavedViewsAsync();
+        RenderSavedViewsBar();
+        App.Services.GetService<IToastService>()?.Success($"Saved smart view \"{name}\"");
+    }
+
+    private async Task PersistSavedViewsAsync()
+    {
+        try
+        {
+            var s = await _settings.GetAsync();
+            s.SavedViewsJson = JsonSerializer.Serialize(_savedViews);
+            await _settings.SaveAsync(s);
+        }
+        catch { }
+    }
+
+    private void RenderSavedViewsBar()
+    {
+        SavedViewsBar.Children.Clear();
+        if (_savedViews.Count == 0)
+        {
+            SavedViewsBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SavedViewsBar.Visibility = Visibility.Visible;
+
+        foreach (var v in _savedViews)
+        {
+            var view = v;
+            var isActive = string.Equals(_activeSavedViewName, view.Name, StringComparison.OrdinalIgnoreCase);
+
+            var pill = new Border
+            {
+                CornerRadius = new CornerRadius(14),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(10, 3, 6, 3),
+                Margin = new Thickness(0, 0, 8, 6),
+                Cursor = Cursors.Hand
+            };
+            pill.SetResourceReference(Border.BackgroundProperty, isActive ? "Theme.NavActiveBackground" : "Theme.SurfaceElevated");
+            pill.SetResourceReference(Border.BorderBrushProperty, isActive ? "Theme.Accent" : "Theme.BorderSubtle");
+
+            var sp = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var lbl = new TextBlock
+            {
+                Text = "★ " + view.Name,
+                FontSize = 11.5,
+                FontWeight = isActive ? FontWeights.SemiBold : FontWeights.Medium,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            lbl.SetResourceReference(TextBlock.ForegroundProperty, isActive ? "Theme.Accent" : "Theme.TextPrimary");
+            sp.Children.Add(lbl);
+
+            var del = new Button
+            {
+                Content = "✕",
+                Style = (Style)FindResource("BtnGhost"),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(4, 0, 4, 0),
+                FontSize = 10,
+                ToolTip = "Delete smart view"
+            };
+            del.Click += async (_, e) =>
+            {
+                e.Handled = true;
+                _savedViews.RemoveAll(x => string.Equals(x.Name, view.Name, StringComparison.OrdinalIgnoreCase));
+                if (string.Equals(_activeSavedViewName, view.Name, StringComparison.OrdinalIgnoreCase))
+                    _activeSavedViewName = null;
+                await PersistSavedViewsAsync();
+                RenderSavedViewsBar();
+            };
+            sp.Children.Add(del);
+
+            pill.Child = sp;
+            pill.MouseLeftButtonUp += async (_, e) =>
+            {
+                if (e.OriginalSource is DependencyObject dep && FindParent<Button>(dep) != null) return;
+                await ApplySmartViewAsync(view);
+            };
+            SavedViewsBar.Children.Add(pill);
+        }
+    }
+
+    private async Task ApplySmartViewAsync(SavedSmartView view)
+    {
+        _restoringFilters = true;
+        try
+        {
+            SearchBox.Text = view.Search ?? "";
+            FilterTag.Text = view.Tag ?? "";
+            if (view.CategoryId is Guid cid)
+                FilterCategory.SelectedValue = cid;
+            else if (FilterCategory.Items.Count > 0)
+                FilterCategory.SelectedIndex = 0;
+            FilterPriority.SelectedIndex = Math.Clamp(view.PriorityIndex, 0, FilterPriority.Items.Count - 1);
+            FilterType.SelectedIndex = Math.Clamp(view.TypeIndex, 0, FilterType.Items.Count - 1);
+            ShowArchived.IsChecked = view.ShowArchived;
+            FilterOverdue.IsChecked = view.OverdueOnly;
+            if (SortByBox != null)
+                SortByBox.SelectedIndex = Math.Clamp(view.SortByIndex, 0, SortByBox.Items.Count - 1);
+            _sortDescending = view.SortDescending ?? true;
+            UpdateSortDirButton();
+            _activeSavedViewName = view.Name;
+            if (view.CardView.HasValue && view.CardView.Value != _cardView)
+                ApplyViewModeImmediate(view.CardView.Value);
+        }
+        finally
+        {
+            _restoringFilters = false;
+        }
+        RenderSavedViewsBar();
+        await ApplyServerFilterAsync(animateTransition: true);
     }
 
     private TaskFilter BuildFilter()
@@ -509,6 +680,10 @@ public partial class TasksView : UserControl
         var hasNotes = !string.IsNullOrWhiteSpace(t.Notes);
         var overdue = due.HasValue && due.Value < today && !t.IsArchived;
         var dueToday = due == today && !t.IsArchived;
+        var subTotal = t.Subtasks?.Count ?? 0;
+        var subDone = t.Subtasks?.Count(s => s.IsCompleted) ?? 0;
+        var overdueDays = overdue && due.HasValue ? (today - due.Value).Days : 0;
+        var agingLabel = Models.TaskRowVm.FormatAging(t.IsArchived, t.DeferredCount, overdueDays);
         string status = t.IsArchived ? "Archived"
             : overdue ? "Overdue"
             : dueToday ? "Due today"
@@ -542,6 +717,10 @@ public partial class TasksView : UserControl
             DeadlineCardLabel = deadlineCardLabel,
             TimeCardLabel = timeCardLabel,
             StatusLabel = status,
+            SubtaskLabel = subTotal > 0 ? $"☑ {subDone}/{subTotal}" : "",
+            SubtaskVisibility = subTotal > 0 ? Visibility.Visible : Visibility.Collapsed,
+            AgingLabel = agingLabel,
+            AgingVisibility = string.IsNullOrEmpty(agingLabel) ? Visibility.Collapsed : Visibility.Visible,
             IsOverdue = overdue,
             IsDueToday = dueToday,
             CanClose = !t.IsArchived && (overdue || dueToday || (due.HasValue && due.Value <= today)),
@@ -883,6 +1062,10 @@ public partial class TaskRow : ObservableObject
     public string DeadlineCardLabel { get; set; } = "";
     public string TimeCardLabel { get; set; } = "";
     public string StatusLabel { get; set; } = "";
+    public string SubtaskLabel { get; set; } = "";
+    public Visibility SubtaskVisibility { get; set; } = Visibility.Collapsed;
+    public string AgingLabel { get; set; } = "";
+    public Visibility AgingVisibility { get; set; } = Visibility.Collapsed;
     public bool IsCompleted { get; set; }
     public bool IsOverdue { get; set; }
     public bool IsDueToday { get; set; }

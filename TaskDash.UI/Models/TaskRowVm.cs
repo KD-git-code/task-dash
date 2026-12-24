@@ -45,6 +45,12 @@ public sealed class TaskRowVm
         ? Visibility.Visible : Visibility.Collapsed;
     public Visibility PriorityBadgeVisibility => Priority is Priority.High or Priority.Critical
         ? Visibility.Visible : Visibility.Collapsed;
+    public int SubtaskTotal { get; init; }
+    public int SubtaskDone { get; init; }
+    public string SubtaskLabel => SubtaskTotal > 0 ? $"☑ {SubtaskDone}/{SubtaskTotal}" : "";
+    public Visibility SubtaskVisibility => SubtaskTotal > 0 ? Visibility.Visible : Visibility.Collapsed;
+    public string AgingLabel { get; init; } = "";
+    public Visibility AgingVisibility => string.IsNullOrEmpty(AgingLabel) ? Visibility.Collapsed : Visibility.Visible;
     public TextDecorationCollection? Strike => IsCompleted ? TextDecorations.Strikethrough : null;
     public Brush StatusBrush { get; init; } = Brushes.Transparent;
     public Brush PriorityBrush { get; init; } = Brushes.Transparent;
@@ -57,6 +63,10 @@ public sealed class TaskRowVm
                           && i.ScheduledDate.Date < DateTime.Today);
         var dueToday = !completed && i.ScheduledDate.Date == DateTime.Today;
         var priority = i.Task?.Priority ?? Priority.Normal;
+        var subtasks = i.Task?.Subtasks;
+        var subTotal = subtasks?.Count ?? 0;
+        var subDone = subtasks?.Count(s => s.IsCompleted) ?? 0;
+        var agingLabel = FormatAging(completed, i.Task?.DeferredCount ?? 0, overdue ? (DateTime.Today - i.ScheduledDate.Date).Days : 0);
         return new TaskRowVm
         {
             InstanceId = i.Id,
@@ -81,7 +91,10 @@ public sealed class TaskRowVm
             CanClose = !completed && i.Status != CompletionStatus.Skipped
                        && (overdue || dueToday || i.ScheduledDate.Date <= DateTime.Today),
             ShowCheckbox = showCheckbox,
-            ShowDeadlineTime = showDeadlineTime
+            ShowDeadlineTime = showDeadlineTime,
+            SubtaskTotal = subTotal,
+            SubtaskDone = subDone,
+            AgingLabel = agingLabel
         };
     }
 
@@ -94,6 +107,9 @@ public sealed class TaskRowVm
             || (t.Deadline.HasValue && t.Deadline.Value.Date < DateTime.Today)
             || date < DateTime.Today);
         var dueToday = !completed && date == DateTime.Today;
+        var subTotal = t.Subtasks?.Count ?? 0;
+        var subDone = t.Subtasks?.Count(s => s.IsCompleted) ?? 0;
+        var agingLabel = FormatAging(completed || t.IsArchived, t.DeferredCount, overdue ? (DateTime.Today - date).Days : 0);
         return new TaskRowVm
         {
             InstanceId = Guid.Empty,
@@ -115,8 +131,19 @@ public sealed class TaskRowVm
             IsOverdue = overdue,
             CanReopen = completed,
             CanClose = !completed && (overdue || dueToday || (t.Deadline?.Date <= DateTime.Today)),
-            ShowCheckbox = false
+            ShowCheckbox = false,
+            SubtaskTotal = subTotal,
+            SubtaskDone = subDone,
+            AgingLabel = agingLabel
         };
+    }
+
+    public static string FormatAging(bool doneOrArchived, int deferredCount, int overdueDays)
+    {
+        if (doneOrArchived) return "";
+        if (deferredCount >= 3) return $"Deferred {deferredCount}×";
+        if (overdueDays >= 7) return $"Aging · {overdueDays}d";
+        return "";
     }
 
     private static string FormatDate(DateTime d)

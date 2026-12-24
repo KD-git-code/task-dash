@@ -150,6 +150,7 @@ public class Milestone5SecurityAndReliabilityTests
             await using (var db = factory.CreateDbContext())
             {
                 await db.Database.MigrateAsync();
+                await SqliteSchemaGuard.EnsureCurrentSchemaAsync(db);
                 db.Tasks.Add(new TaskItem { Id = Guid.NewGuid(), Title = "Secret task", Type = TaskType.OneTime });
                 await db.SaveChangesAsync();
             }

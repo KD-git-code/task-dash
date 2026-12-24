@@ -51,6 +51,9 @@ public class AnalyticsInsights
     public double? PeriodCompletedDeltaPercent { get; set; }
     public double CurrentPeriodRate { get; set; }
     public double PreviousPeriodRate { get; set; }
+    public int TotalFocusMinutes { get; set; }
+    public int FocusSessionCount { get; set; }
+    public double? EstimationBiasPercent { get; set; }
 }
 
 public sealed class RecurringStreakItem

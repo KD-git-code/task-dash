@@ -17,33 +17,36 @@
 
 ---
 
-## Quick Install
+## Quick Install & Upgrade
 
-1. Go to the **[Latest Release (v1.0.0)](https://github.com/KD-git-code/task-dash/releases/latest)**.
-2. Download and run **`TaskDash-Setup-1.0.0.exe`**.
+1. Go to the **[Latest Release (v1.1.0)](https://github.com/KD-git-code/task-dash/releases/latest)**.
+2. Download and run **`TaskDash-Setup-1.1.0.exe`**.
    - **Self-contained:** Bundles the .NET 8 runtime and native SQLite/Skia libraries — no prerequisites to install.
    - **Per-user install:** No administrator prompt required; installs cleanly with Start Menu/Desktop shortcuts and optional launch-at-startup.
-   - **Upgrade-ready:** Future versions install directly over your existing installation while keeping your local database and settings intact.
+   - **Seamless in-place upgrades:** Already on `v1.0.0`? Just run the `v1.1.0` installer — it upgrades directly over your existing installation and migrates your local database automatically while keeping all tasks, themes, and settings intact.
 
 ---
 
 ## What's Inside
 
-### Today & Quick Capture
+### Today & Global Quick Capture
 - **Natural Quick-Add:** Type `Workout tomorrow 7am #fitness !high ~30m` right at the top of Today View to parse dates, times, categories/tags, priority, and time estimates inline.
+- **Global Quick-Capture Spotlight (`Win+Ctrl++`):** Summon a lightweight Raycast-style capture bar from anywhere on Windows without opening the main window.
 - **Single ↔ Split Layout:** Switch smoothly between a classic vertical stream and a two-column split view (Today on the left, Overdue & Upcoming on the right) with an auto-sizing divider and collapsible sections.
 - **Upcoming Horizon:** Filter Upcoming tasks to Tomorrow, 3 days, or Week without cluttering your screen.
 
-### Tasks & Routine Packs
-- **List ↔ Card Grid:** Toggle between a compact list and a rich card grid showing notes, deadlines, time estimates, category/type chips, and one-click Focus.
-- **Smart Filtering & Sorting:** Filter by search text, category, priority, recurrence type, tag, overdue, or archived — and sort ascending/descending by Created, Deadline, Priority, Title, Category, or Status.
-- **Task Inspector Drawer:** Click any task (or press `Enter`) to inspect, reschedule, log actual minutes, edit notes, save as a reusable template, or start a focus session.
+### Tasks, Checklists & Smart Views
+- **List ↔ Card Grid:** Toggle between a compact list and a rich card grid showing notes, deadlines, subtask progress (`☑ 2/5`), aging badges, time estimates, category/type chips, and one-click Focus.
+- **Inline Checklists / Subtasks:** Break larger tasks into trackable steps with a live progress bar right inside the Task Inspector.
+- **Actionable Dependencies:** Click **"Blocked by"** or **"Unblocks"** chips inside the Inspector to jump directly between linked prerequisite and dependent tasks.
+- **Saved Smart Views:** Pin custom filter + sort + display combinations as one-click pills at the top of Tasks View.
+- **Task Aging Indicator:** Calm nudges (`Deferred 3×`, `Aging · 7d`) on tasks that have been repeatedly pushed back or sitting overdue.
 - **Routine Packs & Templates:** Built-in and custom routine packs to instantiate recurring habits or multi-step checklists in one click.
 
-### Immersive Focus Mode
-- **Distraction-Free Timer:** Starting focus from any page dims the rest of the app and brings a centered timer card into view with Pause (`Space`), Complete, and Stop controls.
+### Immersive Focus Mode 2.0
+- **Distraction-Free Timer & Pomodoro Cadence:** Starting focus from any page dims the rest of the app and brings a centered timer card into view with optional **Pomodoro Work → Break** cycles, block counters, and Pause (`Space`) / Skip Break / Complete / Stop controls.
 - **Inspector Focus Mode:** Starting focus from the Task Inspector keeps the drawer in focus, locks editing while the timer runs, and displays the live countdown right above the Start Focus button.
-- **Auto-Logging & OS Notifications:** Elapsed focus minutes are automatically logged to the task instance, with a native Windows toast notification when your session finishes.
+- **Windows Taskbar Progress & Auto-Logging:** Active focus progress mirrors directly on the Windows taskbar icon, elapsed minutes are logged automatically to SQLite, and a native Windows toast notifies you when your block finishes.
 
 ### Planning & Calendar
 - **Weekly Planning:** Drag and drop tasks across days of the week, manage unscheduled items, smoothly step between weeks, and **Print / Export to PDF**.
@@ -52,13 +55,13 @@
 
 ### Analytics & Streaks
 - **Dynamic Completion Trend:** Switch between `7d`, `14d`, `30d`, `60d`, and `90d` windows, step backward/forward through history, drag-resize chart heights, or open the **Fullscreen Historical View** (`30d`–`365d`).
-- **Honest KPIs:** Track total completions, completion rate vs. previous period, daily average, busiest weekday, and overall streak.
+- **Honest KPIs + Focus Time:** Track total completions, completion rate vs. previous period, daily average, busiest weekday, overall streak, and **Focus Time** (total minutes logged + estimated vs. actual calibration).
 - **Recurring Task Streaks:** Dedicated KPI table tracking current streak, best streak, and 30-day completion rate per recurring routine — with search and up to 5 pinned favorites.
 
-### Keyboard-First & Polished UX
+### Keyboard-First, Theme Studio & Polish
 - **Command Palette (`Ctrl+K`):** Jump to any view, create tasks, open templates, switch themes, or launch the App Guide from anywhere.
-- **Full Keyboard Navigation:** Directional arrow navigation (`↑`/`↓` in lists, `←`/`→` in Today Split View, 4-way navigation in Tasks Card View), `Space` to complete, `E` to edit, `N` for new task, `F` to search, `1–6` to switch views, and `Ctrl+Shift+T` global hotkey to summon from the system tray.
-- **Themes & Motion:** Multiple curated dark & light themes with smooth theme fade transitions, Windows 11 Mica backdrop support, smooth scrolling, UI scaling (`100%`/`125%`/`150%`), and full reduced-motion support.
+- **Full Keyboard Navigation:** Directional arrow navigation (`↑`/`↓` in lists, `←`/`→` in Today Split View, 4-way navigation in Tasks Card View), `Space` to complete/pause, `E` to edit, `N` for new task, `F` to search, `1–6` to switch views, **`Win+Ctrl+T`** to summon from the tray, and **`Win+Ctrl++`** for global quick capture.
+- **Theme Studio & Motion:** 11 curated dark & light themes plus a built-in **Theme Studio** to design, live-preview, import, and export custom `.tdtheme.json` palettes — paired with smooth theme fades, Windows 11 Mica backdrop support, smooth scrolling, UI scaling (`100%`/`125%`/`150%`), and reduced-motion support.
 
 ### Security, Privacy & Reliability
 - **Optional Encryption at Rest:** Protect your local SQLite database with **SQLCipher** using a key wrapped by **Windows DPAPI** (current user).
@@ -83,7 +86,7 @@ cd task-dash
 # Build solution
 dotnet build TaskDash.sln
 
-# Run all unit & integration tests (144 tests)
+# Run all unit & integration tests (148 tests)
 dotnet test TaskDash.Tests/TaskDash.Tests.csproj
 
 # Launch the desktop app
@@ -92,9 +95,9 @@ dotnet run --project TaskDash.UI/TaskDash.UI.csproj
 
 ### Build the Windows Installer
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\installer\publish.ps1 -Version "1.0.0"
+powershell -ExecutionPolicy Bypass -File .\installer\publish.ps1 -Version "1.1.0"
 ```
-This publishes a self-contained `win-x64` build and compiles `dist/TaskDash-Setup-1.0.0.exe`.
+This publishes a self-contained `win-x64` build and compiles `dist/TaskDash-Setup-1.1.0.exe`.
 
 ---
 
@@ -102,15 +105,9 @@ This publishes a self-contained `win-x64` build and compiles `dist/TaskDash-Setu
 
 | Project | Responsibility |
 | --- | --- |
-| `TaskDash.Domain` | Core entities (`TaskItem`, `TaskInstance`, `RecurrenceRule`, `Category`, `AppSettings`), enums, and theme catalog |
+| `TaskDash.Domain` | Core entities (`TaskItem`, `TaskSubtask`, `TaskInstance`, `RecurrenceRule`, `Category`, `AppSettings`), enums, and theme catalog |
 | `TaskDash.Application` | Business services (`TaskService`, `PlanningService`, `AnalyticsService`, `BackupService`, `TemplateService`, `IcsImportService`, `QuickAddParser`), validation, and interfaces |
 | `TaskDash.Infrastructure` | EF Core 8 + SQLite/SQLCipher persistence, migrations, DPAPI encryption manager, and startup schema/integrity guards |
 | `TaskDash.Core` | Plugin SDK contracts for future extensibility |
-| `TaskDash.UI` | WPF desktop client, custom chromeless shell, themes, motion/smooth-scroll engine, LiveChartsCore analytics, native Win32 tray icon, and onboarding wizard |
-| `TaskDash.Tests` | 144 xUnit automated tests covering recurrence, planning, analytics, backups, security, templates, quick-add, and `.ics` import |
-
----
-
-## Roadmap Status
-
-All six core development milestones (M1 Foundation → M2 Productivity Loop → M3 Polish & UX → M4 Architecture & Motion → M5 Security & Reliability → M6 Product Depth & Distribution) are **complete** and shipped in **`v1.0.0`**.
+| `TaskDash.UI` | WPF desktop client, custom chromeless shell, Theme Studio, Quick-Capture spotlight, motion/smooth-scroll engine, LiveChartsCore analytics, native Win32 tray icon, and onboarding wizard |
+| `TaskDash.Tests` | 148 xUnit automated tests covering recurrence, subtasks, dependencies, planning, analytics, backups, security, templates, quick-add, and `.ics` import |
