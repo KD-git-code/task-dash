@@ -1,3 +1,4 @@
+using TaskDash.Application.Interfaces;
 using TaskDash.Application.Services;
 using TaskDash.Domain.Entities;
 using TaskDash.Tests.Helpers;
@@ -143,6 +144,54 @@ public class V110FeaturesTests
             Assert.Equal(45, insights.TotalFocusMinutes);
             Assert.Equal(1, insights.FocusSessionCount);
             Assert.Equal(50.0, insights.EstimationBiasPercent);
+        }
+        finally
+        {
+            conn.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task FilterTasksAsync_IsOverdue_ExcludesCompletedAndCompletedLateTasks()
+    {
+        var (factory, conn) = TestDbFactory.CreateSqliteFactory();
+        try
+        {
+            var recurrence = new RecurrenceEngine(factory);
+            var tasks = new TaskService(factory, recurrence);
+
+            var pastDay = DateTime.Today.AddDays(-5);
+            var tDone = await tasks.CreateTaskAsync(new TaskItem
+            {
+                Title = "Order Coffee",
+                Type = TaskType.OneTime,
+                Deadline = pastDay.AddHours(18)
+            });
+            var tLate = await tasks.CreateTaskAsync(new TaskItem
+            {
+                Title = "GA Assignment",
+                Type = TaskType.OneTime,
+                Deadline = pastDay.AddHours(18)
+            });
+            var tOpen = await tasks.CreateTaskAsync(new TaskItem
+            {
+                Title = "Still Overdue",
+                Type = TaskType.OneTime,
+                Deadline = pastDay.AddHours(18)
+            });
+
+            await using (var db = factory.CreateDbContext())
+            {
+                var iDone = db.TaskInstances.First(i => i.TaskId == tDone.Id);
+                iDone.Status = CompletionStatus.Completed;
+                var iLate = db.TaskInstances.First(i => i.TaskId == tLate.Id);
+                iLate.Status = CompletionStatus.CompletedLate;
+                await db.SaveChangesAsync();
+            }
+
+            var overdueList = (await tasks.FilterTasksAsync(new TaskFilter { IsOverdue = true })).ToList();
+            Assert.Single(overdueList);
+            Assert.Equal(tOpen.Id, overdueList[0].Id);
         }
         finally
         {

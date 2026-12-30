@@ -1215,6 +1215,7 @@ public class TaskService : ITaskService
             q = q.Where(t => t.Instances.Any(i =>
                 i.ScheduledDate.Date < today &&
                 i.Status != CompletionStatus.Completed &&
+                i.Status != CompletionStatus.CompletedLate &&
                 i.Status != CompletionStatus.Skipped));
         }
 

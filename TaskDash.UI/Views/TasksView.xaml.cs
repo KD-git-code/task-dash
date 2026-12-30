@@ -408,50 +408,12 @@ public partial class TasksView : UserControl
 
         foreach (var task in tasks)
         {
+            // Prefer today's instance, then an open overdue instance, then the latest recorded instance
+            // (so completed one-time tasks from previous days show as Done rather than Overdue/Aging)
             var inst = todayInstances.FirstOrDefault(i => i.TaskId == task.Id)
-                       ?? overdueInstances.FirstOrDefault(i => i.TaskId == task.Id);
-            var row = ToRow(task, inst);
-            try
-            {
-                if (inst != null)
-                {
-                    var done = inst.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate;
-                    var open = !done && inst.Status != CompletionStatus.Skipped;
-
-                    row.CanReopen = done;
-                    row.CanClose = open;
-                    row.IsCompleted = done;
-
-                    if (done)
-                    {
-                        row.StatusLabel = "Done";
-                        row.IsOverdue = false;
-                        row.IsDueToday = false;
-                    }
-                    else if (inst.Status == CompletionStatus.Overdue
-                             || inst.ScheduledDate.Date < today)
-                    {
-                        row.IsOverdue = true;
-                        row.IsDueToday = false;
-                        row.StatusLabel = "Overdue";
-                    }
-                    else if (inst.ScheduledDate.Date == today)
-                    {
-                        row.IsDueToday = true;
-                        row.IsOverdue = false;
-                        row.StatusLabel = "Due today";
-                    }
-                }
-                else
-                {
-                    row.CanReopen = false;
-                }
-            }
-            catch
-            {
-                row.CanReopen = false;
-            }
-            rows.Add(row);
+                       ?? overdueInstances.FirstOrDefault(i => i.TaskId == task.Id)
+                       ?? task.Instances?.OrderByDescending(i => i.ScheduledDate).FirstOrDefault();
+            rows.Add(ToRow(task, inst));
         }
 
         rows = ApplySort(rows);
@@ -678,16 +640,33 @@ public partial class TasksView : UserControl
         };
 
         var hasNotes = !string.IsNullOrWhiteSpace(t.Notes);
-        var overdue = due.HasValue && due.Value < today && !t.IsArchived;
-        var dueToday = due == today && !t.IsArchived;
+        var isDone = inst?.Status is CompletionStatus.Completed or CompletionStatus.CompletedLate;
+        var isSkipped = inst?.Status == CompletionStatus.Skipped;
+        var isClosed = isDone || isSkipped;
+
+        var overdue = !t.IsArchived && !isClosed && (inst != null
+            ? (inst.Status == CompletionStatus.Overdue || inst.ScheduledDate.Date < today)
+            : (due.HasValue && due.Value < today));
+        var dueToday = !t.IsArchived && !isClosed && !overdue && (inst != null
+            ? inst.ScheduledDate.Date == today
+            : due == today);
+
         var subTotal = t.Subtasks?.Count ?? 0;
         var subDone = t.Subtasks?.Count(s => s.IsCompleted) ?? 0;
-        var overdueDays = overdue && due.HasValue ? (today - due.Value).Days : 0;
-        var agingLabel = Models.TaskRowVm.FormatAging(t.IsArchived, t.DeferredCount, overdueDays);
+        var refDate = inst?.ScheduledDate.Date ?? due;
+        var overdueDays = overdue && refDate.HasValue ? (today - refDate.Value).Days : 0;
+        var agingLabel = Models.TaskRowVm.FormatAging(t.IsArchived || isClosed, t.DeferredCount, overdueDays);
         string status = t.IsArchived ? "Archived"
+            : isDone ? "Done"
+            : isSkipped ? "Skipped"
             : overdue ? "Overdue"
             : dueToday ? "Due today"
             : "Active";
+
+        var canClose = !t.IsArchived && !isClosed && (inst != null
+            ? true
+            : (overdue || dueToday || (due.HasValue && due.Value <= today)));
+        var canReopen = !t.IsArchived && isClosed;
 
         return new TaskRow
         {
@@ -721,11 +700,12 @@ public partial class TasksView : UserControl
             SubtaskVisibility = subTotal > 0 ? Visibility.Visible : Visibility.Collapsed,
             AgingLabel = agingLabel,
             AgingVisibility = string.IsNullOrEmpty(agingLabel) ? Visibility.Collapsed : Visibility.Visible,
+            IsCompleted = isDone,
             IsOverdue = overdue,
             IsDueToday = dueToday,
-            CanClose = !t.IsArchived && (overdue || dueToday || (due.HasValue && due.Value <= today)),
-            CanReopen = false,
-            FocusButtonVisibility = !t.IsArchived ? Visibility.Visible : Visibility.Collapsed,
+            CanClose = canClose,
+            CanReopen = canReopen,
+            FocusButtonVisibility = (!t.IsArchived && !isDone) ? Visibility.Visible : Visibility.Collapsed,
             ArchiveVisibility = t.IsArchived ? Visibility.Collapsed : Visibility.Visible,
             RestoreVisibility = t.IsArchived ? Visibility.Visible : Visibility.Collapsed,
             Raw = t
