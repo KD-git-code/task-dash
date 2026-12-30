@@ -72,7 +72,9 @@ public static class SmoothScrollBehavior
             {
                 if (cur is ScrollViewer inner && inner.ScrollableHeight > 0)
                     return;
-                cur = VisualTreeHelper.GetParent(cur);
+                cur = cur is Visual or System.Windows.Media.Media3D.Visual3D
+                    ? VisualTreeHelper.GetParent(cur)
+                    : LogicalTreeHelper.GetParent(cur);
             }
         }
 

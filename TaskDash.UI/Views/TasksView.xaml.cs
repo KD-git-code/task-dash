@@ -942,7 +942,9 @@ public partial class TasksView : UserControl
 
     private static T? FindParent<T>(DependencyObject child) where T : DependencyObject
     {
-        var parentObject = VisualTreeHelper.GetParent(child);
+        var parentObject = child is Visual or System.Windows.Media.Media3D.Visual3D
+            ? VisualTreeHelper.GetParent(child)
+            : LogicalTreeHelper.GetParent(child);
         if (parentObject == null) return null;
         if (parentObject is T parent) return parent;
         return FindParent<T>(parentObject);

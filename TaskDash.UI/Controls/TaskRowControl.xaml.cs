@@ -164,7 +164,9 @@ public partial class TaskRowControl : UserControl
         while (src != null && src != RowBorder)
         {
             if (src is Button or CheckBox) return;
-            src = VisualTreeHelper.GetParent(src);
+            src = src is Visual or System.Windows.Media.Media3D.Visual3D
+                ? VisualTreeHelper.GetParent(src)
+                : LogicalTreeHelper.GetParent(src);
         }
         InspectRequested?.Invoke(Vm);
     }
